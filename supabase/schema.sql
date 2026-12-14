@@ -10,6 +10,7 @@ create table if not exists public.benches (
   named_at    timestamptz,
   named_by    uuid,
   custom      boolean not null default false,
+  photo_url   text,
   added_by    uuid,
   created_at  timestamptz not null default now()
 );
@@ -59,7 +60,7 @@ drop policy if exists "add bench" on public.benches;
 create policy "add bench" on public.benches for insert to authenticated
   with check (
     (name is null or named_by = auth.uid())
-    and (not custom or added_by = auth.uid())
+    and (not custom or (added_by = auth.uid() and photo_url is not null))
   );
 
 -- Baptiser un banc ajouté sans nom : seulement s'il n'a pas encore de nom (nom définitif)
@@ -92,3 +93,12 @@ end $$;
 drop trigger if exists reports_auto_hide on public.reports;
 create trigger reports_auto_hide after insert on public.reports
   for each row execute function public.auto_hide();
+
+-- Photos des bancs ajoutés (obligatoires) : dossier public, chacun écrit dans son propre dossier
+alter table public.benches add column if not exists photo_url text;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('bench-photos', 'bench-photos', true, 3145728, array['image/jpeg'])
+  on conflict (id) do nothing;
+drop policy if exists "upload bench photo" on storage.objects;
+create policy "upload bench photo" on storage.objects for insert to authenticated
+  with check (bucket_id = 'bench-photos' and (storage.foldername(name))[1] = auth.uid()::text);

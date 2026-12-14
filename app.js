@@ -148,7 +148,7 @@ $("locBtn").onclick = () => S.pos ? map.flyTo({ center: [S.pos[1], S.pos[0]], zo
 function distTo(b) { if (DEMO) return 0; return S.pos ? dist(S.pos, [b.lat, b.lng]) : Infinity; }
 
 // ---------- fiche d'un banc ----------
-function open(id) { S.sel = id; draw(); render(); $("sheet").classList.add("open"); }
+function open(id) { if (S.adding) return; S.sel = id; draw(); render(); $("sheet").classList.add("open"); }
 function closeSheet() { S.sel = null; $("sheet").classList.remove("open"); draw(); }
 function updateDist() {
   const b = benches().find(x => x.id === S.sel); const el = $("dist"); if (!b || !el) return;
@@ -169,6 +169,7 @@ function render() {
   let h = `<div class="grip"></div><button class="close" type="button" id="xBtn" aria-label="Fermer">×</button>`;
   h += b.name ? `<h2>Banc ${esc(b.name)}</h2><p class="meta">Baptisé le ${esc(fmt(b.named_at))}${b.matricule ? " · matricule " + esc(b.matricule) : ""} · ${esc(b.where || "")}</p>`
               : `<h2>Banc sans nom</h2><p class="meta">${esc(b.where || "")}${b.matricule ? " · matricule " + esc(b.matricule) : ""}</p>`;
+  if (b.photo_url && /^https:\/\//.test(b.photo_url)) h += `<img class="phprev" src="${esc(b.photo_url)}" alt="Photo du banc">`;
   if (b.inscription) h += `<p class="meta">Plaque : « ${esc(b.inscription)} »</p>`;
   h += `<p class="meta">${vis.length} passage${vis.length > 1 ? "s" : ""} · ${mems.length} souvenir${mems.length > 1 ? "s" : ""}</p>`;
   h += `<div id="dist" class="dist"></div>`;
@@ -233,20 +234,72 @@ async function report(id, btn) {
   const r = await S.sb.from("reports").insert({ kind: "memory", target: id, reporter: S.me });
   toast(r.error ? "Déjà signalé." : "Merci, ce souvenir sera relu.");
 }
-$("addBtn").onclick = async () => {
-  if (!S.sb || !S.me) return toast("L'ajout n'est pas encore disponible.");
-  if (!DEMO && !S.pos) return toast("Active la localisation : le banc est ajouté là où tu te trouves.");
-  if (!DEMO && S.acc > 40) return toast(`Position trop imprécise (${Math.round(S.acc)} m). Attends quelques secondes.`);
-  const pos = DEMO ? [map.getCenter().lat, map.getCenter().lng] : S.pos;
-  const near = benches().find(b => dist(pos, [b.lat, b.lng]) < 4);
-  if (near) { open(near.id); return toast("Un banc est déjà noté ici."); }
-  const id = "u-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const r = await S.sb.from("benches").insert({ id, lat: pos[0], lng: pos[1], custom: true, added_by: S.me });
-  if (r.error) return toast("Ajout refusé.");
-  await refresh(); open(id); toast("Banc ajouté là où tu es. Tu peux le baptiser.");
-};
-map.on("click", () => { if (S.sel) closeSheet(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+// ---------- ajouter un banc : repère à placer + photo obligatoire ----------
+const ADD = { photo: null };
+function pickPos() { const c = map.getCenter(); return [c.lat, c.lng]; }
+function pickCheck() {
+  const pos = pickPos(), info = $("pickInfo"), ok = $("pickOk"); if (!info) return;
+  const d = DEMO ? 0 : S.pos ? dist(S.pos, pos) : Infinity;
+  const dup = benches().find(b => dist(pos, [b.lat, b.lng]) < 4);
+  let msg, good = false;
+  if (dup) msg = "Un banc est déjà noté à cet endroit.";
+  else if (d === Infinity) msg = "Active la localisation : tu dois être près du banc.";
+  else if (d > C.NEAR_WRITE_M) msg = `Le repère est à ${Math.round(d)} m de toi. Place-le à moins de ${C.NEAR_WRITE_M} m.`;
+  else { msg = DEMO ? "Mode test : distance ignorée." : `Repère à ${Math.round(d)} m de toi.`; good = true; }
+  info.textContent = msg; info.className = "dist" + (good ? " ok" : "");
+  ok.disabled = !(good && ADD.photo);
+}
+function startAdd() {
+  if (!S.sb || !S.me) return toast("L'ajout sera possible une fois la base branchée.");
+  closeSheet(); S.adding = true; ADD.photo = null;
+  if (S.pos && !DEMO) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 18.5) });
+  document.body.classList.add("picking"); $("addBtn").textContent = "Annuler";
+  $("sheet").innerHTML = `<div class="grip"></div><h2>Ajouter un banc</h2>
+    <p class="meta">Déplace la carte pour mettre le repère exactement sur le banc.</p>
+    <div id="pickInfo" class="dist"></div>
+    <p class="f">Photo du banc (obligatoire)</p>
+    <label class="photobtn" for="ph">Prendre une photo</label><input type="file" id="ph" accept="image/*" capture="environment" class="vh">
+    <img id="phPrev" class="phprev" alt="" hidden>
+    <div class="row"><button type="button" id="pickOk" disabled>Enregistrer le banc</button><button type="button" class="ghost" id="pickNo">Annuler</button></div>
+    <p class="err" id="pickErr"></p>`;
+  $("sheet").classList.add("open", "short");
+  requestAnimationFrame(() => { const h = $("sheet").offsetHeight; map.setPadding({ top: 0, left: 0, right: 0, bottom: h }); document.querySelector(".picker").style.top = `calc((100% - ${h}px) / 2)`; pickCheck(); });
+  $("pickNo").onclick = stopAdd;
+  $("ph").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { ADD.photo = await shrink(f); $("phPrev").src = URL.createObjectURL(ADD.photo); $("phPrev").hidden = false; document.querySelector(".photobtn").textContent = "Reprendre la photo"; }
+    catch (err) { ADD.photo = null; $("pickErr").textContent = "Impossible de lire cette photo."; }
+    pickCheck();
+  };
+  $("pickOk").onclick = saveBench;
+  pickCheck();
+}
+function stopAdd() { map.setPadding({ top: 0, left: 0, right: 0, bottom: 0 }); S.adding = false; document.body.classList.remove("picking"); $("addBtn").textContent = "+ Banc"; $("sheet").classList.remove("open", "short"); }
+function shrink(file) { // photo réduite à 1280 px, JPEG
+  return new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(b => b ? res(b) : rej(), "image/jpeg", .82);
+    }; img.onerror = rej; img.src = URL.createObjectURL(file);
+  });
+}
+async function saveBench() {
+  const btn = $("pickOk"); btn.disabled = true; btn.textContent = "Envoi de la photo…";
+  const pos = pickPos(), id = "u-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const path = `${S.me}/${id}.jpg`;
+  const up = await S.sb.storage.from("bench-photos").upload(path, ADD.photo, { contentType: "image/jpeg" });
+  if (up.error) { $("pickErr").textContent = "La photo n'a pas pu être envoyée."; btn.textContent = "Enregistrer le banc"; pickCheck(); return; }
+  const photo_url = S.sb.storage.from("bench-photos").getPublicUrl(path).data.publicUrl;
+  const r = await S.sb.from("benches").insert({ id, lat: pos[0], lng: pos[1], custom: true, added_by: S.me, photo_url });
+  if (r.error) { $("pickErr").textContent = "Ajout refusé."; btn.textContent = "Enregistrer le banc"; pickCheck(); return; }
+  stopAdd(); await refresh(); open(id); toast("Banc ajouté. Tu peux le baptiser.");
+}
+map.on("move", () => { if (S.adding) pickCheck(); });
+$("addBtn").onclick = () => S.adding ? stopAdd() : startAdd();
+map.on("click", () => { if (S.sel && !S.adding) closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") S.adding ? stopAdd() : closeSheet(); });
 
 loadOsm(); initDb(); startGps();
 })();
