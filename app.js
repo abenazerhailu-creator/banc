@@ -22,6 +22,43 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display
 const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
   center: [C.PARK.center[1], C.PARK.center[0]], zoom: C.PARK.zoom - 0.5, attributionControl: { compact: true } });
 let markers = [], meMarker = null;
+// ---------- habillage façon « Plans » d'Apple (clair et sombre selon le téléphone) ----------
+const PAL = {
+  light: { bg: "#f3f1ec", park: "#c9e7b8", pitch: "#b5dca1", water: "#9fd0f5", bldg: "#e4e0d8", bldgLine: "#d6d1c7",
+           road: "#ffffff", casing: "#dcd7cd", major: "#ffffff", majorCasing: "#cfc9bd", motor: "#ffd97a", motorCasing: "#e3b955",
+           path: "#ffffff", rail: "#c9c4bb", text: "#3a3a3c", halo: "#ffffff", poi: "#6e6e73" },
+  dark:  { bg: "#2c3a52", park: "#11594a", pitch: "#16695a", water: "#1d4f7a", bldg: "#41577f", bldgLine: "#4b6290",
+           road: "#3b4a63", casing: "#253246", major: "#4a5a76", majorCasing: "#253246", motor: "#6b6a55", motorCasing: "#253246",
+           path: "#2a7a66", rail: "#55627a", text: "#f2f2f7", halo: "#1c2638", poi: "#c7c7cc" }
+};
+const darkQ = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const P = PAL[darkQ.matches ? "dark" : "light"];
+  const set = (id, k, v) => { try { map.setPaintProperty(id, k, v); } catch (e) {} };
+  const hide = id => { try { map.setLayoutProperty(id, "visibility", "none"); } catch (e) {} };
+  for (const l of map.getStyle().layers) {
+    const id = l.id;
+    if (id === "background") set(id, "background-color", P.bg);
+    else if (/natural_earth|park_outline|road_area_pattern|hatching|shield|boundary/.test(id)) hide(id);
+    else if (/^(park|landcover_grass|landcover_wood|landcover_wetland)$/.test(id)) { set(id, "fill-color", P.park); set(id, "fill-opacity", 1); set(id, "fill-outline-color", P.park); }
+    else if (id === "landuse_pitch" || id === "landuse_track") set(id, "fill-color", P.pitch);
+    else if (/^landuse_/.test(id)) set(id, "fill-color", P.bg);
+    else if (id === "landcover_sand") set(id, "fill-color", P.pitch);
+    else if (id === "water") set(id, "fill-color", P.water);
+    else if (/^waterway/.test(id) && l.type === "line") set(id, "line-color", P.water);
+    else if (id === "building") { set(id, "fill-color", P.bldg); set(id, "fill-outline-color", P.bldgLine); }
+    else if (id === "building-3d") { set(id, "fill-extrusion-color", P.bldg); set(id, "fill-extrusion-opacity", .85); }
+    else if (l.type === "line" && /path_pedestrian/.test(id)) { set(id, "line-color", /casing/.test(id) ? P.casing : P.path); set(id, "line-dasharray", [1, 0]); }
+    else if (l.type === "line" && /rail/.test(id)) set(id, "line-color", P.rail);
+    else if (l.type === "line" && /motorway/.test(id)) set(id, "line-color", /casing/.test(id) ? P.motorCasing : P.motor);
+    else if (l.type === "line" && /trunk_primary|secondary_tertiary/.test(id)) set(id, "line-color", /casing/.test(id) ? P.majorCasing : P.major);
+    else if (l.type === "line" && /^(road|tunnel|bridge)_/.test(id)) set(id, "line-color", /casing/.test(id) ? P.casing : P.road);
+    else if (l.type === "symbol") { set(id, "text-color", /^poi/.test(id) ? P.poi : P.text); set(id, "text-halo-color", P.halo); set(id, "text-halo-width", 1.4); set(id, "text-halo-blur", 0); }
+  }
+}
+map.on("style.load", applyTheme);
+darkQ.addEventListener?.("change", applyTheme);
+
 $("park").textContent = C.PARK.name;
 const BENCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM3 12h18v2.5H3zM5 14.5h2V19H5zM17 14.5h2V19h-2z" fill="currentColor"/></svg>';
 function benches() {
@@ -97,6 +134,7 @@ function startGps() {
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
+    if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
     if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
     else meMarker.setLngLat([S.pos[1], S.pos[0]]);
     const d = dist(S.pos, C.PARK.center);
