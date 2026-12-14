@@ -23,7 +23,7 @@ main{flex:1;position:relative}
 .pin.named{background:var(--y)}
 .pin.sel{outline:3px solid #fff;outline-offset:2px;transform:scale(1.15)}
 .pinlbl{font:800 13px Archivo,sans-serif;color:#fff;background:var(--g);padding:1px 7px;border-radius:8px;white-space:nowrap;position:absolute;left:40px;top:8px}
-.me{width:20px;height:20px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);position:relative}
+.me{width:20px;height:20px;border-radius:50%;background:#0a84ff;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .me::after{content:"";position:absolute;inset:-14px;border-radius:50%;background:rgba(10,132,255,.22);animation:pulse 2s ease-out infinite;z-index:-1}
 @keyframes pulse{from{transform:scale(.5);opacity:1}to{transform:scale(1.4);opacity:0}}
 @media (prefers-reduced-motion:reduce){.me::after{animation:none}}
@@ -50,7 +50,7 @@ textarea{min-height:92px;resize:vertical}
 .plaque{display:inline-block;background:var(--g);color:var(--y);font-weight:800;border-radius:10px;padding:6px 12px;font-size:14px;margin-top:10px}
 .err{color:#c0392b;font-size:14px}
 .note{font-size:13px;color:var(--mute);margin-top:18px}
-.pinwrap{position:relative;background:none;border:0;padding:0;min-height:0;border-radius:50%;cursor:pointer}
+.pinwrap{background:none;border:0;padding:0;min-height:0;border-radius:50%;cursor:pointer}
 .maplibregl-map{font:inherit}
 
 .picker{display:none;position:absolute;left:50%;top:50%;z-index:600;pointer-events:none;transform:translate(-50%,-100%)}
