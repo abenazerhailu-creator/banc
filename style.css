@@ -46,4 +46,5 @@ textarea{min-height:92px;resize:vertical}
 .plaque{display:inline-block;background:var(--g);color:var(--y);font-weight:800;border-radius:10px;padding:6px 12px;font-size:14px;margin-top:10px}
 .err{color:#c0392b;font-size:14px}
 .note{font-size:13px;color:var(--mute);margin-top:18px}
-.leaflet-container{font:inherit}
+.pinwrap{position:relative;background:none;border:0;padding:0;min-height:0;border-radius:50%;cursor:pointer}
+.maplibregl-map{font:inherit}

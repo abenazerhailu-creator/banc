@@ -18,15 +18,11 @@ function dist(a, b) { // mètres
 }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 3500); }
 
-// ---------- carte ----------
-const map = L.map("map", { zoomControl: false }).setView(C.PARK.center, C.PARK.zoom);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-}).addTo(map);
-const layer = L.layerGroup().addTo(map);
-let meMarker = null, meCircle = null;
+// ---------- carte (OpenFreeMap, style « Liberty ») ----------
+const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
+  center: [C.PARK.center[1], C.PARK.center[0]], zoom: C.PARK.zoom - 0.5, attributionControl: { compact: true } });
+let markers = [], meMarker = null;
 $("park").textContent = C.PARK.name;
-
 const BENCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM3 12h18v2.5H3zM5 14.5h2V19H5zM17 14.5h2V19h-2z" fill="currentColor"/></svg>';
 function benches() {
   const list = S.osm.map(b => ({ ...b, ...(S.rows[b.id] || {}) }));
@@ -34,14 +30,15 @@ function benches() {
   return list;
 }
 function draw() {
-  layer.clearLayers();
+  markers.forEach(m => m.remove()); markers = [];
   for (const b of benches()) {
     const named = !!b.name;
-    const html = `<div class="pin${named ? " named" : ""}${S.sel === b.id ? " sel" : ""}">${BENCH_SVG}</div>` + (named ? `<span class="pinlbl">${esc(b.name)}</span>` : "");
-    const m = L.marker([b.lat, b.lng], { icon: L.divIcon({ html, className: "", iconSize: [36, 36], iconAnchor: [18, 18] }),
-      title: named ? "Banc " + b.name : "Banc sans nom", keyboard: true });
-    m.on("click", () => open(b.id));
-    m.addTo(layer);
+    const el = document.createElement("button");
+    el.type = "button"; el.className = "pinwrap";
+    el.setAttribute("aria-label", named ? "Banc " + b.name : "Banc sans nom");
+    el.innerHTML = `<div class="pin${named ? " named" : ""}${S.sel === b.id ? " sel" : ""}">${BENCH_SVG}</div>` + (named ? `<span class="pinlbl">${esc(b.name)}</span>` : "");
+    el.addEventListener("click", e => { e.stopPropagation(); open(b.id); });
+    markers.push(new maplibregl.Marker({ element: el }).setLngLat([b.lng, b.lat]).addTo(map));
   }
   const all = benches(), n = all.filter(b => b.name).length, mm = S.mems.length;
   $("stats").textContent = `${all.length} bancs · ${n} baptisé${n > 1 ? "s" : ""} · ${mm} souvenir${mm > 1 ? "s" : ""}`;
@@ -100,10 +97,8 @@ function startGps() {
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
-    if (!meMarker) {
-      meMarker = L.marker(S.pos, { icon: L.divIcon({ html: '<div class="me"></div>', className: "", iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(map);
-      meCircle = L.circle(S.pos, { radius: S.acc, color: "#2f80ed", weight: 1, fillOpacity: .08, interactive: false }).addTo(map);
-    } else { meMarker.setLatLng(S.pos); meCircle.setLatLng(S.pos).setRadius(S.acc); }
+    if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
+    else meMarker.setLngLat([S.pos[1], S.pos[0]]);
     const d = dist(S.pos, C.PARK.center);
     $("gps").textContent = DEMO ? "Mode test : tu peux agir sur tous les bancs" : d < 250 ? `Tu es au ${C.PARK.name} (précision ${Math.round(S.acc)} m)` : `Tu es à ${d > 1500 ? (d / 1000).toFixed(1) + " km" : Math.round(d) + " m"} du parc`;
     if (S.sel) updateDist();
@@ -111,7 +106,7 @@ function startGps() {
     $("gps").textContent = e.code === 1 ? "Position refusée : autorise la localisation pour baptiser et écrire." : "Position introuvable pour l'instant.";
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
-$("locBtn").onclick = () => S.pos ? map.setView(S.pos, 18) : toast("Position pas encore trouvée.");
+$("locBtn").onclick = () => S.pos ? map.flyTo({ center: [S.pos[1], S.pos[0]], zoom: 18 }) : toast("Position pas encore trouvée.");
 function distTo(b) { if (DEMO) return 0; return S.pos ? dist(S.pos, [b.lat, b.lng]) : Infinity; }
 
 // ---------- fiche d'un banc ----------
