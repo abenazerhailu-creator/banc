@@ -26,6 +26,7 @@ const layer = L.layerGroup().addTo(map);
 let meMarker = null, meCircle = null;
 $("park").textContent = C.PARK.name;
 
+const BENCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM3 12h18v2.5H3zM5 14.5h2V19H5zM17 14.5h2V19h-2z" fill="currentColor"/></svg>';
 function benches() {
   const list = S.osm.map(b => ({ ...b, ...(S.rows[b.id] || {}) }));
   for (const r of Object.values(S.rows)) if (r.custom) list.push({ ...r, where: "ajouté par un visiteur" });
@@ -35,8 +36,8 @@ function draw() {
   layer.clearLayers();
   for (const b of benches()) {
     const named = !!b.name;
-    const html = `<div class="pin${named ? " named" : ""}${S.sel === b.id ? " sel" : ""}"></div>` + (named ? `<span class="pinlbl">${esc(b.name)}</span>` : "");
-    const m = L.marker([b.lat, b.lng], { icon: L.divIcon({ html, className: "", iconSize: [34, 20], iconAnchor: [17, 10] }),
+    const html = `<div class="pin${named ? " named" : ""}${S.sel === b.id ? " sel" : ""}">${BENCH_SVG}</div>` + (named ? `<span class="pinlbl">${esc(b.name)}</span>` : "");
+    const m = L.marker([b.lat, b.lng], { icon: L.divIcon({ html, className: "", iconSize: [36, 36], iconAnchor: [18, 18] }),
       title: named ? "Banc " + b.name : "Banc sans nom", keyboard: true });
     m.on("click", () => open(b.id));
     m.addTo(layer);
