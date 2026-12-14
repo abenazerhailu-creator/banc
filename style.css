@@ -75,3 +75,29 @@ body.picking .herebtn{display:none}
 .search li span{font-size:13px;color:var(--mute)}
 .place{width:22px;height:22px;border-radius:50% 50% 50% 0;background:#ff3b30;border:3px solid #fff;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.35)}
 body.picking .search{display:none}
+
+/* accueil */
+.onb{position:fixed;inset:0;z-index:2000;background:var(--g);color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+body.onb-open header,body.onb-open main{visibility:hidden}
+.onb-skip{display:flex;justify-content:flex-end;padding:10px 14px}
+button.light{color:#fff;border-color:rgba(255,255,255,.6)}
+.slides{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.slides::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:0 28px;max-width:560px;margin:0 auto}
+.slide .art{width:min(78vw,340px);margin:0 auto 26px}
+.slide .art svg{width:100%;height:auto;display:block}
+.slide h2{font-size:clamp(32px,9vw,46px);line-height:1.05;margin:0 0 14px;font-weight:800;color:var(--y)}
+.slide p{font-size:18px;line-height:1.5;margin:0;color:#e4efe6}
+.onb-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 24px 26px;max-width:560px;width:100%;margin:0 auto}
+.dots{display:flex;gap:8px}
+.dots i{width:9px;height:9px;border-radius:5px;background:rgba(255,255,255,.35);cursor:pointer;transition:width .2s}
+.dots i.on{width:26px;background:var(--y)}
+.acc{flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:24px 28px;max-width:480px;width:100%;margin:0 auto;overflow:auto}
+.acc-logo{height:110px;width:auto;align-self:flex-start;margin-bottom:18px}
+.acc h2{font-size:36px;line-height:1.05;margin:0 0 10px;color:var(--y)}
+.acc p{color:#e4efe6;font-size:17px;margin:0 0 8px}
+.acc label.f{color:#fff}
+.acc input{width:100%;font:inherit;font-size:17px;min-height:50px;padding:0 14px;border-radius:12px;border:0;margin-bottom:12px;color:#18261d;background:#fff}
+.acc form button{width:100%;min-height:50px}
+.acc > button.ghost{margin-top:10px}
+.acc .err{color:#ffd0c9}

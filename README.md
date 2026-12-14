@@ -9,7 +9,7 @@ La carte des bancs publics qui racontent des histoires. Pilote : parc Tenbosch, 
 
 ## Mise en place de Supabase
 1. Créer un projet (région Europe).
-2. Authentication > Sign In / Providers : activer « Allow anonymous sign-ins ».
+2. Authentication > URL Configuration : Site URL = https://abenazerhailu-creator.github.io/banc/ . Authentication > Emails > Magic Link : ajouter `{{ .Token }}` au message pour envoyer aussi le code.
 3. SQL Editor : coller `supabase/schema.sql` et l'exécuter.
 4. Renseigner `SUPABASE_URL` et `SUPABASE_ANON_KEY` dans `config.js`.
 

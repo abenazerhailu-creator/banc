@@ -125,15 +125,28 @@ $("hereBtn").onclick = async () => {
 
 // ---------- base partagée (Supabase) ----------
 async function initDb() {
-  if (!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY || !window.supabase) { toast("Mode lecture : la base n'est pas encore branchée."); return; }
-  S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-  try {
-    let { data: { session } } = await S.sb.auth.getSession();
-    if (!session) { const r = await S.sb.auth.signInAnonymously(); session = r.data?.session; }
-    S.me = session?.user?.id || null;
-  } catch (e) { S.me = null; }
+  const ready = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
+  if (ready) S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  let user = null;
+  if (S.sb) {
+    try { user = (await S.sb.auth.getSession()).data.session?.user || null; } catch (e) {}
+    S.me = user?.id || null;
+    S.sb.auth.onAuthStateChange((_e, session) => { const id = session?.user?.id || null; if (id !== S.me) { S.me = id; loadMe().then(refresh); } });
+    await loadMe();
+  }
+  window.BANC_ONB.start({ sb: S.sb, user, onDone: () => { loadMe().then(refresh); } });
+  if (!S.sb) return;
   await refresh();
   setInterval(refresh, 60000);
+}
+async function loadMe() {
+  S.pseudo = "";
+  if (S.sb && S.me) { const p = await S.sb.from("profiles").select("pseudo").eq("id", S.me).maybeSingle(); S.pseudo = p.data?.pseudo || ""; }
+}
+function needAccount() {
+  if (!S.sb) { toast("Les comptes arrivent très bientôt."); return true; }
+  if (!S.me) { window.BANC_ONB.account(); return true; }
+  return false;
 }
 async function refresh() {
   if (!S.sb) return;
@@ -210,10 +223,13 @@ function render() {
   h += `<h3>Laisser un souvenir</h3><textarea id="mx" maxlength="300" placeholder="Ici, Sebastien et Amandine se sont embrassés pour la première fois…"></textarea><div class="count" id="mc">0 / 300</div>
     <label class="f" for="sg">Signature</label><input type="text" id="sg" maxlength="30" placeholder="Pseudo, prénom, ou vide pour anonyme">
     <div class="row"><button type="button" id="memBtn" ${near && can ? "" : "disabled"}>Déposer le souvenir</button></div><p class="err" id="mErr"></p>`;
-  if (!can) h += `<p class="note">L'enregistrement n'est pas encore disponible : tu peux explorer, mais pas écrire.</p>`;
+  if (!S.sb) h += `<p class="note">L'enregistrement n'est pas encore disponible : tu peux explorer, mais pas écrire.</p>`;
+  else if (!S.me) h += `<div class="row"><button type="button" id="accBtn">Crée ton compte pour baptiser et écrire</button></div>`;
   h += `<p class="note">Pas d'insultes, pas de numéros ni d'adresses, prénoms seulement.</p>`;
   $("sheet").innerHTML = h;
   $("xBtn").onclick = closeSheet;
+  if ($("accBtn")) $("accBtn").onclick = () => window.BANC_ONB.account();
+  if (S.pseudo && $("sg")) $("sg").value = S.pseudo;
   $("mx").oninput = e => $("mc").textContent = e.target.value.length + " / 300";
   if ($("nameBtn")) $("nameBtn").onclick = () => baptise(b);
   $("visitBtn").onclick = () => visit(b);
@@ -273,7 +289,7 @@ function pickCheck() {
   ok.disabled = !(good && ADD.photo);
 }
 function startAdd() {
-  if (!S.sb || !S.me) return toast("L'ajout sera possible une fois la base branchée.");
+  if (needAccount()) return;
   closeSheet(); S.adding = true; ADD.photo = null;
   if (S.pos && !DEMO) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 18.5) });
   document.body.classList.add("picking"); $("addBtn").textContent = "Annuler";

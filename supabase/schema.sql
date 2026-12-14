@@ -1,5 +1,5 @@
 -- BANC : tables et règles de sécurité (à coller dans Supabase > SQL Editor > Run)
--- Pré-requis : Authentication > Sign In / Providers > "Allow anonymous sign-ins" activé.
+-- Comptes : connexion par e-mail (code à 6 chiffres ou lien), activée par défaut dans Supabase.
 
 create table if not exists public.benches (
   id          text primary key,              -- "osm-123456" pour un banc OpenStreetMap, "u-..." pour un banc ajouté
@@ -102,3 +102,17 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 drop policy if exists "upload bench photo" on storage.objects;
 create policy "upload bench photo" on storage.objects for insert to authenticated
   with check (bucket_id = 'bench-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Profils : un pseudo unique par compte
+create table if not exists public.profiles (
+  id          uuid primary key references auth.users(id) on delete cascade,
+  pseudo      text not null unique check (char_length(pseudo) between 2 and 24),
+  created_at  timestamptz not null default now()
+);
+alter table public.profiles enable row level security;
+drop policy if exists "read profiles" on public.profiles;
+create policy "read profiles" on public.profiles for select using (true);
+drop policy if exists "own profile insert" on public.profiles;
+create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
+drop policy if exists "own profile update" on public.profiles;
+create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());

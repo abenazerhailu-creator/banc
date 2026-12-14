@@ -1,0 +1,102 @@
+// Accueil : carrousel d'explication puis création de compte (e-mail + code, pseudo)
+window.BANC_ONB = (() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+const BENCH = (fill = "#FFC629") => `<g fill="${fill}"><rect x="40" y="70" width="160" height="16" rx="5"/><rect x="40" y="95" width="160" height="16" rx="5"/><rect x="30" y="120" width="180" height="18" rx="5"/><rect x="48" y="138" width="14" height="44" rx="4"/><rect x="178" y="138" width="14" height="44" rx="4"/></g>`;
+const SLIDES = [
+  { t: "Chaque banc a une histoire", p: "Un premier rendez-vous, une pause entre deux cours, des heures à refaire le monde. BANC répertorie les bancs de ta ville pour garder ces moments.",
+    a: `<svg viewBox="0 0 240 200"><circle cx="190" cy="40" r="22" fill="#FFC629" opacity=".9"/>${BENCH()}<path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>` },
+  { t: "Donne-lui un nom", p: "Le premier qui trouve un banc sans nom le baptise, comme on donne un nom à une rue. Ton nom, celui de ta grand-mère, d'un ami. Pour toujours.",
+    a: `<svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<rect x="40" y="20" width="160" height="42" rx="8" fill="#FFC629"/><text x="120" y="47" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="16" fill="#1F5132">Banc Amandine</text><path d="M120 62v8" stroke="#FFC629" stroke-width="4"/></svg>` },
+  { t: "Laisse un souvenir", p: "« Ici, Sebastien et Amandine se sont embrassés pour la première fois. » Écris ce que tu as vécu sur ce banc, ou marque simplement que tu es passé par là.",
+    a: `<svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<path d="M70 10h120a14 14 0 0 1 14 14v34a14 14 0 0 1-14 14h-70l-22 16v-16h-28a14 14 0 0 1-14-14V24a14 14 0 0 1 14-14z" fill="#fff"/><path d="M78 32h104M78 48h70" stroke="#1F5132" stroke-width="6" stroke-linecap="round"/></svg>` },
+  { t: "Assieds-toi et lis", p: "Les souvenirs ne se lisent qu'à côté du banc. Au lieu de regarder le ciel, découvre ce que d'autres ont vécu à l'endroit exact où tu es assis.",
+    a: `<svg viewBox="0 0 240 200">${BENCH()}<circle cx="120" cy="46" r="30" fill="#0a84ff" opacity=".25"/><circle cx="120" cy="46" r="12" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>` }
+];
+
+let sb = null, done = null, email = "";
+function show(html) { const o = $("onb"); o.innerHTML = html; o.hidden = false; document.body.classList.add("onb-open"); }
+function close() { const o = $("onb"); o.hidden = true; o.innerHTML = ""; document.body.classList.remove("onb-open"); done && done(); }
+
+function carousel() {
+  show(`<div class="onb-skip"><button type="button" class="ghost light" id="onbSkip">Passer</button></div>
+    <div class="slides" id="slides">${SLIDES.map((s, i) => `<section class="slide" aria-label="${i + 1} sur ${SLIDES.length}"><div class="art">${s.a}</div><h2>${esc(s.t)}</h2><p>${esc(s.p)}</p></section>`).join("")}</div>
+    <div class="onb-foot"><div class="dots">${SLIDES.map((_, i) => `<i data-i="${i}"></i>`).join("")}</div><button type="button" id="onbNext">Suivant</button></div>`);
+  const sl = $("slides"), dots = [...document.querySelectorAll(".dots i")];
+  const idx = () => Math.round(sl.scrollLeft / sl.clientWidth);
+  const upd = () => { const i = idx(); dots.forEach((d, k) => d.classList.toggle("on", k === i)); $("onbNext").textContent = i === SLIDES.length - 1 ? "Créer mon compte" : "Suivant"; };
+  sl.addEventListener("scroll", () => requestAnimationFrame(upd), { passive: true });
+  const go = i => sl.scrollTo({ left: i * sl.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("onbNext").onclick = () => { const i = idx(); i < SLIDES.length - 1 ? go(i + 1) : finishSlides(); };
+  $("onbSkip").onclick = finishSlides;
+  dots.forEach(d => d.onclick = () => go(+d.dataset.i));
+  document.addEventListener("keydown", function k(e) { if ($("onb").hidden || !$("slides")) return document.removeEventListener("keydown", k); if (e.key === "ArrowRight") go(Math.min(idx() + 1, SLIDES.length - 1)); if (e.key === "ArrowLeft") go(Math.max(idx() - 1, 0)); });
+  upd();
+}
+function finishSlides() { store.set("banc-onb", "1"); account(); }
+
+function account() {
+  if (!sb) {
+    show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Crée ton compte</h2>
+      <p>La création de compte arrive très bientôt. En attendant, tu peux explorer la carte.</p>
+      <button type="button" id="accLater">Explorer la carte</button></div>`);
+    $("accLater").onclick = close; return;
+  }
+  show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Crée ton compte</h2>
+    <p>Ton compte signe tes bancs et tes souvenirs. Pas de mot de passe : on t'envoie un code par e-mail.</p>
+    <form id="accForm"><label class="f" for="accMail">Ton e-mail</label><input type="email" id="accMail" autocomplete="email" inputmode="email" required>
+    <button type="submit" id="accSend">Recevoir mon code</button><p class="err" id="accErr"></p></form>
+    <button type="button" class="ghost light" id="accLater">Plus tard, juste regarder</button></div>`);
+  $("accLater").onclick = () => { store.set("banc-later", "1"); close(); };
+  $("accForm").onsubmit = async e => {
+    e.preventDefault(); email = $("accMail").value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return $("accErr").textContent = "Cet e-mail ne semble pas valide.";
+    $("accSend").disabled = true; $("accSend").textContent = "Envoi…";
+    const r = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
+    if (r.error) { $("accErr").textContent = "Envoi impossible pour l'instant. Réessaie dans une minute."; $("accSend").disabled = false; $("accSend").textContent = "Recevoir mon code"; return; }
+    codeStep();
+  };
+}
+function codeStep() {
+  show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Vérifie tes e-mails</h2>
+    <p>On a envoyé un code à <b>${esc(email)}</b>. Tape-le ici, ou touche le lien dans l'e-mail.</p>
+    <form id="codeForm"><label class="f" for="code">Code reçu</label><input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
+    <button type="submit" id="codeOk">Valider</button><p class="err" id="codeErr"></p></form>
+    <button type="button" class="ghost light" id="codeBack">Changer d'e-mail</button></div>`);
+  $("codeBack").onclick = account;
+  $("codeForm").onsubmit = async e => {
+    e.preventDefault(); $("codeOk").disabled = true;
+    const r = await sb.auth.verifyOtp({ email, token: $("code").value.trim(), type: "email" });
+    if (r.error) { $("codeErr").textContent = "Code incorrect ou expiré."; $("codeOk").disabled = false; return; }
+    await afterLogin(r.data.user);
+  };
+}
+async function afterLogin(user) {
+  const p = await sb.from("profiles").select("pseudo").eq("id", user.id).maybeSingle();
+  if (p.data?.pseudo) return close();
+  show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Choisis ton pseudo</h2>
+    <p>C'est ce nom qui apparaîtra sous tes souvenirs et sur les bancs que tu baptises.</p>
+    <form id="psForm"><label class="f" for="ps">Pseudo</label><input type="text" id="ps" maxlength="24" autocomplete="nickname" required>
+    <button type="submit" id="psOk">C'est parti</button><p class="err" id="psErr"></p></form></div>`);
+  $("psForm").onsubmit = async e => {
+    e.preventDefault(); const pseudo = $("ps").value.replace(/\s+/g, " ").trim();
+    if (pseudo.length < 2) return $("psErr").textContent = "Au moins 2 caractères.";
+    if (/(https?:|www\.|@|\d{6,})/i.test(pseudo)) return $("psErr").textContent = "Pas de lien, d'e-mail ni de numéro.";
+    $("psOk").disabled = true;
+    const r = await sb.from("profiles").upsert({ id: user.id, pseudo });
+    if (r.error) { $("psErr").textContent = r.error.code === "23505" ? "Ce pseudo est déjà pris." : "Enregistrement impossible."; $("psOk").disabled = false; return; }
+    close();
+  };
+}
+
+// start({ sb, user, onDone }) : décide quoi montrer à l'ouverture
+async function start(o) {
+  sb = o.sb; done = o.onDone;
+  if (o.user) { if (sb) { const p = await sb.from("profiles").select("pseudo").eq("id", o.user.id).maybeSingle(); if (!p.data?.pseudo) return afterLogin(o.user); } return; }
+  if (!store.get("banc-onb")) return carousel();
+  if (sb && !store.get("banc-later")) return account();
+}
+return { start, account, carousel };
+})();
