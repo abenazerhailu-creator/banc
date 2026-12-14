@@ -324,5 +324,44 @@ $("addBtn").onclick = () => S.adding ? stopAdd() : startAdd();
 map.on("click", () => { if (S.sel && !S.adding) closeSheet(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") S.adding ? stopAdd() : closeSheet(); });
 
-loadOsm(); initDb(); startGps();
+
+// ---------- recherche d'adresse (Photon, données OpenStreetMap) ----------
+let placeMarker = null, sTimer = null, sCtl = null, sItems = [];
+function label(p) {
+  const pr = p.properties, line1 = pr.name || [pr.street, pr.housenumber].filter(Boolean).join(" ");
+  const line2 = [pr.name && pr.street ? [pr.street, pr.housenumber].filter(Boolean).join(" ") : "", pr.postcode, pr.city || pr.county, pr.country !== "Belgique" && pr.country !== "België" ? pr.country : ""].filter(Boolean).join(", ");
+  return [line1 || line2, line1 ? line2 : ""];
+}
+async function suggest(text) {
+  sCtl?.abort(); sCtl = new AbortController();
+  const c = map.getCenter();
+  try {
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&lang=fr&limit=6&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`, { signal: sCtl.signal });
+    sItems = (await r.json()).features || [];
+  } catch (e) { if (e.name === "AbortError") return; sItems = []; }
+  const ul = $("results");
+  ul.innerHTML = sItems.length ? sItems.map((p, i) => { const [a1, a2] = label(p); return `<li role="option" data-i="${i}"><b>${esc(a1)}</b><span>${esc(a2)}</span></li>`; }).join("") : `<li><span>Aucun résultat</span></li>`;
+  ul.hidden = false;
+}
+function choose(i) {
+  const p = sItems[i]; if (!p) return;
+  const [lng, lat] = p.geometry.coordinates;
+  $("results").hidden = true; $("q").value = label(p)[0]; $("q").blur();
+  if (placeMarker) placeMarker.remove();
+  const el = document.createElement("div"); el.className = "place";
+  placeMarker = new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([lng, lat]).addTo(map);
+  map.flyTo({ center: [lng, lat], zoom: 17 });
+  loadAround(lat, lng); // bancs autour de l'adresse
+}
+$("q").addEventListener("input", e => {
+  clearTimeout(sTimer); const t = e.target.value.trim();
+  if (t.length < 3) { $("results").hidden = true; return; }
+  sTimer = setTimeout(() => suggest(t), 300);
+});
+$("results").addEventListener("click", e => { const li = e.target.closest("li[data-i]"); if (li) choose(+li.dataset.i); });
+$("searchForm").addEventListener("submit", async e => { e.preventDefault(); const t = $("q").value.trim(); if (t.length < 2) return; await suggest(t); choose(0); });
+$("q").addEventListener("focus", () => { if (S.sel) closeSheet(); if (sItems.length && $("q").value.trim().length >= 3) $("results").hidden = false; });
+map.on("click", () => { $("results").hidden = true; });
+
+loadOsm().then(() => loadOsm(C.PARK.area)); initDb(); startGps();
 })();
