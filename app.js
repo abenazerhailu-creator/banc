@@ -82,24 +82,38 @@ function draw() {
 }
 
 // ---------- bancs OpenStreetMap (chargés depuis le téléphone, gardés 1 jour) ----------
-async function loadOsm() {
-  const key = "banc-osm-" + C.PARK.bbox.join(",");
-  try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c && Date.now() - c.t < 864e5) { S.osm = c.list; draw(); return; } } catch (e) {}
-  const q = `[out:json][timeout:25];node["amenity"="bench"](${C.PARK.bbox.join(",")});out;`;
+const OSM_SEEN = new Set();
+async function loadOsm(bbox) {
+  bbox = (bbox || C.PARK.bbox).map(v => +v.toFixed(4));
+  const key = "banc-osm-" + bbox.join(",");
+  const merge = list => { for (const b of list) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push(b); } draw(); return list.length; };
+  try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c && Date.now() - c.t < 864e5) return merge(c.list); } catch (e) {}
+  const q = `[out:json][timeout:25];node["amenity"="bench"](${bbox.join(",")});out;`;
   for (const host of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
     try {
       const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
       if (!r.ok) continue;
       const j = await r.json();
-      S.osm = j.elements.map(e => ({ id: "osm-" + e.id, lat: e.lat, lng: e.lon,
-        where: [e.tags?.backrest === "no" ? "sans dossier" : "", e.tags?.material ? ({ wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre" })[e.tags.material] || "" : ""].filter(Boolean).join(", ") || "banc du parc",
+      const list = j.elements.map(e => ({ id: "osm-" + e.id, lat: e.lat, lng: e.lon,
+        where: [e.tags?.backrest === "no" ? "sans dossier" : "", e.tags?.material ? ({ wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre" })[e.tags.material] || "" : ""].filter(Boolean).join(", ") || "banc public",
         inscription: e.tags?.inscription || "" }));
-      try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list: S.osm })); } catch (e) {}
-      draw(); return;
+      try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch (e) {}
+      return merge(list);
     } catch (e) {}
   }
   toast("Impossible de charger les bancs OpenStreetMap pour l'instant.");
+  return -1;
 }
+// bancs autour de la position de la personne (une fois), et bouton « Chercher ici »
+let aroundMeDone = false;
+function loadAround(lat, lng) { return loadOsm([lat - 0.006, lng - 0.009, lat + 0.006, lng + 0.009]); }
+$("hereBtn").onclick = async () => {
+  if (map.getZoom() < 14) return toast("Zoome un peu plus pour chercher les bancs.");
+  const b = map.getBounds(); $("hereBtn").disabled = true; $("hereBtn").textContent = "Recherche…";
+  const n = await loadOsm([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]);
+  $("hereBtn").disabled = false; $("hereBtn").textContent = "Chercher les bancs ici";
+  if (n >= 0) toast(n ? `${n} banc${n > 1 ? "s" : ""} trouvé${n > 1 ? "s" : ""} dans cette zone.` : "Aucun banc connu ici. Tu peux en ajouter.");
+};
 
 // ---------- base partagée (Supabase) ----------
 async function initDb() {
@@ -134,6 +148,7 @@ function startGps() {
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
+    if (!aroundMeDone && dist(S.pos, C.PARK.center) > 800) { aroundMeDone = true; loadAround(S.pos[0], S.pos[1]); }
     if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
     if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
     else meMarker.setLngLat([S.pos[1], S.pos[0]]);

@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header>
@@ -22,14 +22,15 @@
 <main>
   <div id="map" aria-label="Carte des bancs"></div>
   <div class="picker" aria-hidden="true"><svg viewBox="0 0 44 56"><path d="M22 54C22 54 4 32 4 20a18 18 0 0 1 36 0c0 12-18 34-18 34z" fill="#1F5132" stroke="#fff" stroke-width="3"/><path d="M13 15h18v3H13zM12 20h20v3H12zM14 23h2v5h-2zM28 23h2v5h-2z" fill="#FFC629"/></svg></div>
+  <button id="hereBtn" class="herebtn" type="button">Chercher les bancs ici</button>
   <button id="locBtn" class="fab" type="button" aria-label="Me localiser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z" fill="currentColor"/></svg></button>
   <div id="gps" class="gps">Recherche de ta position…</div>
   <div class="toast" id="toast" role="status"></div>
   <section class="sheet" id="sheet" aria-live="polite"></section>
 </main>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
