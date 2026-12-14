@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BANC</title>
+<meta name="description" content="BANC : la carte des bancs publics qui racontent des histoires. Baptise un banc, laisse un souvenir, lis ceux des autres.">
+<meta name="theme-color" content="#1F5132">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="logo.svg" alt="BANC" class="logo">
+  <div class="ttl"><h1 id="park">Parc Tenbosch</h1><p id="stats">Chargement…</p></div>
+  <button id="addBtn" type="button" aria-label="Ajouter un banc">+ Banc</button>
+</header>
+<main>
+  <div id="map" aria-label="Carte des bancs"></div>
+  <button id="locBtn" class="fab" type="button" aria-label="Me localiser">◎</button>
+  <div id="gps" class="gps">Recherche de ta position…</div>
+  <div class="toast" id="toast" role="status"></div>
+  <section class="sheet" id="sheet" aria-live="polite"></section>
+</main>
+<script src="config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

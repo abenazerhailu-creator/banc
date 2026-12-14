@@ -1,0 +1,94 @@
+-- BANC : tables et règles de sécurité (à coller dans Supabase > SQL Editor > Run)
+-- Pré-requis : Authentication > Sign In / Providers > "Allow anonymous sign-ins" activé.
+
+create table if not exists public.benches (
+  id          text primary key,              -- "osm-123456" pour un banc OpenStreetMap, "u-..." pour un banc ajouté
+  lat         double precision not null,
+  lng         double precision not null,
+  name        text check (name is null or char_length(name) between 2 and 40),
+  matricule   text check (matricule is null or char_length(matricule) <= 20),
+  named_at    timestamptz,
+  named_by    uuid,
+  custom      boolean not null default false,
+  added_by    uuid,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.memories (
+  id          uuid primary key default gen_random_uuid(),
+  bench_id    text not null,
+  body        text not null check (char_length(body) between 3 and 300),
+  sign        text check (sign is null or char_length(sign) <= 30),
+  author      uuid not null default auth.uid(),
+  hidden      boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists memories_bench on public.memories(bench_id);
+
+create table if not exists public.visits (
+  bench_id    text not null,
+  visitor     uuid not null default auth.uid(),
+  created_at  timestamptz not null default now(),
+  primary key (bench_id, visitor)
+);
+
+create table if not exists public.reports (
+  id          uuid primary key default gen_random_uuid(),
+  kind        text not null check (kind in ('bench','memory')),
+  target      text not null,
+  reporter    uuid not null default auth.uid(),
+  created_at  timestamptz not null default now(),
+  unique (kind, target, reporter)
+);
+
+alter table public.benches  enable row level security;
+alter table public.memories enable row level security;
+alter table public.visits   enable row level security;
+alter table public.reports  enable row level security;
+
+-- Lecture : tout le monde (les souvenirs masqués par la modération n'apparaissent pas)
+drop policy if exists "read benches" on public.benches;
+create policy "read benches" on public.benches for select using (true);
+drop policy if exists "read memories" on public.memories;
+create policy "read memories" on public.memories for select using (not hidden);
+drop policy if exists "read visits" on public.visits;
+create policy "read visits" on public.visits for select using (true);
+
+-- Ajouter un banc (banc OSM baptisé, ou nouveau banc) : en son propre nom
+drop policy if exists "add bench" on public.benches;
+create policy "add bench" on public.benches for insert to authenticated
+  with check (
+    (name is null or named_by = auth.uid())
+    and (not custom or added_by = auth.uid())
+  );
+
+-- Baptiser un banc ajouté sans nom : seulement s'il n'a pas encore de nom (nom définitif)
+drop policy if exists "name bench once" on public.benches;
+create policy "name bench once" on public.benches for update to authenticated
+  using (name is null)
+  with check (named_by = auth.uid() and name is not null);
+
+drop policy if exists "add memory" on public.memories;
+create policy "add memory" on public.memories for insert to authenticated
+  with check (author = auth.uid() and not hidden);
+
+drop policy if exists "add visit" on public.visits;
+create policy "add visit" on public.visits for insert to authenticated
+  with check (visitor = auth.uid());
+
+drop policy if exists "add report" on public.reports;
+create policy "add report" on public.reports for insert to authenticated
+  with check (reporter = auth.uid());
+
+-- Un souvenir signalé 3 fois est masqué automatiquement, en attente de relecture
+create or replace function public.auto_hide() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.kind = 'memory' and (select count(*) from reports where kind = 'memory' and target = new.target) >= 3 then
+    update memories set hidden = true where id::text = new.target;
+  end if;
+  return new;
+end $$;
+drop trigger if exists reports_auto_hide on public.reports;
+create trigger reports_auto_hide after insert on public.reports
+  for each row execute function public.auto_hide();
