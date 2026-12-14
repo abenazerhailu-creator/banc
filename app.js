@@ -2,6 +2,7 @@
 const C = window.BANC_CONFIG;
 const $ = id => document.getElementById(id);
 const DEMO = location.hash === "#demo"; // test depuis chez soi : la distance est ignorée
+window.addEventListener("hashchange", () => location.reload());
 const S = { osm: [], rows: {}, mems: [], visits: [], sel: null, pos: null, acc: null, me: null, sb: null, adding: false };
 
 // ---------- utilitaires ----------
@@ -95,6 +96,7 @@ async function refresh() {
 
 // ---------- GPS ----------
 function startGps() {
+  if (DEMO) $("gps").textContent = "Mode test : tu peux agir sur tous les bancs";
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
@@ -103,7 +105,7 @@ function startGps() {
       meCircle = L.circle(S.pos, { radius: S.acc, color: "#2f80ed", weight: 1, fillOpacity: .08, interactive: false }).addTo(map);
     } else { meMarker.setLatLng(S.pos); meCircle.setLatLng(S.pos).setRadius(S.acc); }
     const d = dist(S.pos, C.PARK.center);
-    $("gps").textContent = d < 250 ? `Tu es au ${C.PARK.name} (précision ${Math.round(S.acc)} m)` : `Tu es à ${d > 1500 ? (d / 1000).toFixed(1) + " km" : Math.round(d) + " m"} du parc`;
+    $("gps").textContent = DEMO ? "Mode test : tu peux agir sur tous les bancs" : d < 250 ? `Tu es au ${C.PARK.name} (précision ${Math.round(S.acc)} m)` : `Tu es à ${d > 1500 ? (d / 1000).toFixed(1) + " km" : Math.round(d) + " m"} du parc`;
     if (S.sel) updateDist();
   }, e => {
     $("gps").textContent = e.code === 1 ? "Position refusée : autorise la localisation pour baptiser et écrire." : "Position introuvable pour l'instant.";
