@@ -78,20 +78,27 @@ function draw() {
     markers.push(new maplibregl.Marker({ element: el }).setLngLat([b.lng, b.lat]).addTo(map));
   }
   const all = benches(), n = all.filter(b => b.name).length, mm = S.mems.length;
-  $("stats").textContent = `${all.length} bancs · ${n} baptisé${n > 1 ? "s" : ""} · ${mm} souvenir${mm > 1 ? "s" : ""}`;
+  $("stats").textContent = (osmPending ? "Recherche des bancs… · " : "") + `${all.length} bancs · ${n} baptisé${n > 1 ? "s" : ""} · ${mm} souvenir${mm > 1 ? "s" : ""}`;
 }
 
 // ---------- bancs OpenStreetMap (chargés depuis le téléphone, gardés 1 jour) ----------
 const OSM_SEEN = new Set();
+let osmQueue = Promise.resolve(), osmPending = 0;
+function setStatus() { draw(); }
 async function loadOsm(bbox) {
   bbox = (bbox || C.PARK.bbox).map(v => +v.toFixed(4));
   const key = "banc-osm-" + bbox.join(",");
   const merge = list => { for (const b of list) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push(b); } draw(); return list.length; };
   try { const c = JSON.parse(localStorage.getItem(key) || "null"); if (c && Date.now() - c.t < 864e5) return merge(c.list); } catch (e) {}
   const q = `[out:json][timeout:25];node["amenity"="bench"](${bbox.join(",")});out;`;
-  for (const host of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
+  const prev = osmQueue; let release; osmQueue = new Promise(r => release = r); await prev; // une recherche à la fois
+  osmPending++; setStatus();
+  try {
+  for (const host of ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
     try {
-      const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+      const r = await fetch(host, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" }, signal: ctl.signal });
+      clearTimeout(t);
       if (!r.ok) continue;
       const j = await r.json();
       const list = j.elements.map(e => ({ id: "osm-" + e.id, lat: e.lat, lng: e.lon,
@@ -101,8 +108,9 @@ async function loadOsm(bbox) {
       return merge(list);
     } catch (e) {}
   }
-  toast("Impossible de charger les bancs OpenStreetMap pour l'instant.");
+  toast("Impossible de charger les bancs OpenStreetMap pour l'instant. Réessaie avec « Chercher les bancs ici ».");
   return -1;
+  } finally { osmPending--; setStatus(); release(); }
 }
 // bancs autour de la position de la personne (une fois), et bouton « Chercher ici »
 let aroundMeDone = false;
