@@ -95,8 +95,7 @@ async function afterLogin(user) {
 async function start(o) {
   sb = o.sb; done = o.onDone;
   if (o.user) { if (sb) { const p = await sb.from("profiles").select("pseudo").eq("id", o.user.id).maybeSingle(); if (!p.data?.pseudo) return afterLogin(o.user); } return; }
-  if (!store.get("banc-onb")) return carousel();
-  if (sb && !store.get("banc-later")) return account();
+  return carousel(); // à chaque ouverture tant qu'on n'est pas connecté
 }
 return { start, account, carousel };
 })();
