@@ -16,7 +16,7 @@ function avatarHtml(id, size = 44) {
 }
 const hm = t => new Date(t).toLocaleString("fr-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function panel(html) { const p = $("panel"); p.innerHTML = html; p.hidden = false; document.body.classList.add("panel-open"); B().closeSheet(); }
-function closePanel() { const p = $("panel"); p.hidden = true; p.innerHTML = ""; document.body.classList.remove("panel-open"); current = null; }
+function closePanel() { const p = $("panel"); p.classList.remove("top"); p.hidden = true; p.innerHTML = ""; document.body.classList.remove("panel-open"); current = null; }
 function head(title, back) {
   return `<div class="ph"><button type="button" class="phb" id="pBack" aria-label="${back ? "Retour" : "Fermer"}">${back ? "‹" : "×"}</button><h2>${esc(title)}</h2></div>`;
 }
@@ -37,9 +37,9 @@ function convos() {
 function dots() {
   const unread = msgs.some(m => m.recipient === ME() && !m.read_at);
   $("msgDot").classList.toggle("on", unread);
-  $("meDot").classList.toggle("on", !!SB() && !ME());
+  $("meDot").classList.toggle("on", (!!SB() && !ME()) || freshNews().length > 0);
   const av = $("avatar"), id = ME(), p = B().S.profiles?.[id];
-  if (id && p) { av.innerHTML = avatarHtml(id, 40); av.classList.add("on"); }
+  if (id && p) { av.innerHTML = avatarHtml(id, 32); av.classList.add("on"); }
 }
 async function inbox() {
   if (B().needAccount()) return;
@@ -82,6 +82,7 @@ function renderThread() {
   const thr = $("thr"); thr.scrollTop = thr.scrollHeight;
   $("cmp").onsubmit = async e => {
     e.preventDefault(); const body = $("mtx").value.trim(); if (!body) return;
+    if (B().insult(body)) return B().toast("Ce message contient des mots blessants. Reformule-le.");
     $("snd").disabled = true;
     const r = await SB().from("messages").insert({ sender: ME(), recipient: other, body, bench_id: benchId || null });
     $("snd").disabled = false;
@@ -101,6 +102,11 @@ async function profile() {
   const added = Object.values(S.rows).filter(b => b.added_by === S.me && !b.name);
   const visits = S.visits.filter(v => v.visitor === S.me).length;
   const myMems = (await S.sb.rpc("my_memories")).data || [];
+  const news = freshNews(); markSeen();
+  const badges = [
+    ["🪑", "Premier baptême", named.length >= 1], ["🏅", "5 bancs baptisés", named.length >= 5],
+    ["✍️", "Premier souvenir", myMems.length >= 1], ["🧭", "Explorateur · 10 passages", visits >= 10],
+    ["📍", "Pionnier · banc ajouté", Object.values(S.rows).some(b => b.added_by === S.me)]];
   const benchLink = b => `<li><button type="button" data-b="${esc(b.id)}"><b>${b.name ? "Banc " + esc(b.name) : "Banc sans nom"}</b><span>${b.matricule ? "matricule " + esc(b.matricule) : esc(b.where || "")}</span></button></li>`;
   panel(head("Mon profil") + `<div class="pb">
     <div class="prof">
@@ -108,6 +114,8 @@ async function profile() {
       <div><h3 class="pname">${esc(me.pseudo || "")}</h3><p class="meta">${esc(user.data?.user?.email || "")}</p></div>
     </div>
     <div class="kpis"><div><b>${named.length}</b><span>baptisé${named.length > 1 ? "s" : ""}</span></div><div><b>${myMems.length}</b><span>souvenir${myMems.length > 1 ? "s" : ""}</span></div><div><b>${visits}</b><span>passage${visits > 1 ? "s" : ""}</span></div></div>
+    ${news.length ? `<h3>Nouveautés</h3><ul class="blist prof-news">${news.map(m => `<li><button type="button" data-b="${esc(m.bench_id)}"><b>Nouveau souvenir sur le banc ${esc(S.rows[m.bench_id]?.name || "")}</b><span>${esc(m.sign || "Anonyme")} · ${esc(B().fmt(m.created_at))}</span></button></li>`).join("")}</ul>` : ""}
+    <h3>Mes badges</h3><div class="badges">${badges.map(([i, t, on]) => `<div class="badge-c ${on ? "" : "off"}"><i aria-hidden="true">${i}</i>${esc(t)}</div>`).join("")}</div>
     <h3>Mes informations</h3>
     <form id="pf">
       <label class="f" for="pPs">Pseudo (public)</label><input type="text" id="pPs" maxlength="24" value="${esc(me.pseudo || "")}">
@@ -118,12 +126,13 @@ async function profile() {
     <h3>Mes bancs</h3>${named.length || added.length ? `<ul class="blist">${[...named, ...added].map(benchLink).join("")}</ul>` : `<p class="meta">Tu n'as pas encore baptisé ni ajouté de banc.</p>`}
     <h3>Mes souvenirs</h3>${myMems.length ? `<ul class="blist">${myMems.map(m => `<li><button type="button" data-b="${esc(m.bench_id)}"><b>${esc(S.rows[m.bench_id]?.name ? "Banc " + S.rows[m.bench_id].name : "Un banc")}</b><span>${esc(m.body)}</span></button></li>`).join("")}</ul>` : `<p class="meta">Aucun souvenir pour l'instant.</p>`}
     <h3>Plus</h3>
-    <ul class="blist"><li><button type="button" id="pIntro"><b>Revoir l'introduction</b></button></li><li><button type="button" id="pOut"><b>Me déconnecter</b></button></li></ul>
+    <ul class="blist"><li><button type="button" id="pIntro"><b>Revoir l'introduction</b></button></li><li><button type="button" id="pCh"><b>Charte de BANC</b></button></li><li><button type="button" id="pPriv"><b>Vie privée et données</b></button></li><li><button type="button" id="pOut"><b>Me déconnecter</b></button></li></ul>
     <p class="note">Ton prénom et ton nom ne sont visibles que par toi. Les autres voient seulement ton pseudo et ta photo.</p>
   </div>`);
   $("pBack").onclick = closePanel;
   $("panel").querySelectorAll("[data-b]").forEach(x => x.onclick = () => { const b = S.rows[x.dataset.b] || S.osm.find(o => o.id === x.dataset.b); if (!b) return; closePanel(); B().map.flyTo({ center: [b.lng, b.lat], zoom: 18 }); B().open(b.id); });
   $("pIntro").onclick = () => { closePanel(); window.BANC_ONB.carousel(); };
+  $("pCh").onclick = () => legal("charte", true); $("pPriv").onclick = () => legal("privacy", true);
   $("pOut").onclick = async () => { await S.sb.auth.signOut(); location.reload(); };
   $("avIn").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -141,6 +150,7 @@ async function profile() {
     e.preventDefault();
     const pseudo = $("pPs").value.replace(/\s+/g, " ").trim(), fn = $("pFn").value.trim(), ln = $("pLn").value.trim();
     if (pseudo.length < 2) return $("pErr").textContent = "Le pseudo doit faire au moins 2 caractères.";
+    if (B().bad(pseudo)) return $("pErr").textContent = "Ce pseudo ne passe pas la modération.";
     $("pSave").disabled = true;
     const a = await S.sb.from("profiles").update({ pseudo }).eq("id", S.me);
     const b = await S.sb.from("profile_private").upsert({ id: S.me, first_name: fn || null, last_name: ln || null });
@@ -160,10 +170,73 @@ function square(file) { // photo carrée 400 px
   });
 }
 
+
+// ---------- nouveautés : souvenirs laissés sur les bancs que j'ai baptisés ----------
+const seenKey = () => "banc_seen_" + ME();
+function freshNews() {
+  const { S } = B(); if (!ME()) return [];
+  const since = localStorage.getItem(seenKey()) || "";
+  return (S.mems || []).filter(m => S.rows[m.bench_id]?.named_by === ME() && m.shown_author !== ME() && m.created_at > since).reverse();
+}
+function markSeen() { try { localStorage.setItem(seenKey(), new Date().toISOString()); } catch (e) {} dots(); }
+let newsToasted = false;
+function news() {
+  if (!ME()) return;
+  if (localStorage.getItem(seenKey()) === null) { markSeen(); return; } // première fois : on part de maintenant
+  const n = freshNews().length;
+  dots();
+  if (n && !newsToasted) { newsToasted = true; B().toast(`${n} nouveau${n > 1 ? "x" : ""} souvenir${n > 1 ? "s" : ""} sur tes bancs. Ouvre ton profil.`); }
+}
+
+// ---------- charte et vie privée ----------
+const LEGAL = {
+  charte: ["Charte de BANC", `
+    <p>BANC rassemble les histoires des bancs publics. Pour que chacun s'y sente bien :</p>
+    <ul>
+      <li><b>Bienveillance.</b> Pas d'insultes, de moqueries, de propos racistes, sexistes ou haineux.</li>
+      <li><b>Respect des autres.</b> Pas de nom de famille, d'adresse, de numéro de téléphone ni d'e-mail, ni les tiens ni ceux des autres. Un prénom suffit.</li>
+      <li><b>Pas de dénonciation.</b> Un souvenir raconte un moment, il ne vise pas une personne.</li>
+      <li><b>Des noms dignes.</b> Le nom d'un banc est définitif : choisis-le pour qu'il fasse sourire, pas pour blesser.</li>
+      <li><b>Sur place pour de vrai.</b> On baptise et on écrit seulement à côté du banc. Les bancs ajoutés doivent avoir une vraie photo.</li>
+      <li><b>Pas de publicité</b> ni de liens.</li>
+    </ul>
+    <h3>Signaler</h3>
+    <p>Chaque souvenir et chaque nom de banc a un bouton « Signaler ». Au bout de 3 signalements, le souvenir est masqué et le nom est retiré : le banc peut alors être rebaptisé. Les comptes qui ne respectent pas la charte peuvent être supprimés.</p>`],
+  privacy: ["Vie privée et données", `
+    <p><i>Version de travail, à faire relire avant le lancement public. Ce n'est pas un avis juridique.</i></p>
+    <h3>Qui est responsable</h3><p>BANC est un projet personnel et indépendant mené à Bruxelles. Contact : à compléter.</p>
+    <h3>Ce que nous enregistrons</h3>
+    <ul>
+      <li>Ton adresse e-mail, pour te connecter (code à usage unique, pas de mot de passe).</li>
+      <li>Ton pseudo et ta photo de profil, visibles par les autres.</li>
+      <li>Ton prénom et ton nom, si tu les donnes : visibles par toi seul.</li>
+      <li>Les noms de bancs, souvenirs, passages, photos de bancs, signalements et messages privés que tu crées.</li>
+    </ul>
+    <h3>Ta position</h3><p>Ta position GPS reste sur ton téléphone. Elle sert à vérifier que tu es près d'un banc et à afficher la carte. Nous ne l'enregistrons pas et ne gardons pas d'historique de tes déplacements. Seule la position du banc est enregistrée.</p>
+    <h3>Pourquoi</h3><p>Faire fonctionner le service (base légale : exécution du service que tu demandes) et le protéger des abus (intérêt légitime).</p>
+    <h3>Avec qui</h3>
+    <ul>
+      <li>Supabase : base de données et comptes, hébergés dans l'Union européenne.</li>
+      <li>GitHub Pages : hébergement de l'application.</li>
+      <li>OpenFreeMap et OpenStreetMap (Overpass) : fonds de carte et liste des bancs.</li>
+      <li>Photon (komoot) : recherche d'adresse et nom de la commune, à partir de la position de la carte.</li>
+    </ul>
+    <p>Rien n'est vendu ni utilisé pour de la publicité. Pas de traceur publicitaire.</p>
+    <h3>Combien de temps</h3><p>Tant que ton compte existe. Si tu le supprimes, ton profil, tes messages et ton nom privé sont effacés. Les noms de bancs et souvenirs restent, sans lien avec toi.</p>
+    <h3>Tes droits</h3><p>Tu peux consulter, corriger, exporter ou supprimer tes données, et t'opposer à un traitement, en écrivant au contact ci-dessus. Tu peux aussi saisir l'Autorité de protection des données (autoriteprotectiondonnees.be).</p>
+    <p>BANC est réservé aux personnes de 13 ans et plus.</p>`]
+};
+function legal(which, fromProfile) {
+  const [title, html] = LEGAL[which];
+  panel(head(title, fromProfile) + `<div class="pb legal">${html}</div>`);
+  $("panel").classList.toggle("top", !$("onb").hidden); // au-dessus de l'écran de création de compte
+  $("pBack").onclick = fromProfile ? profile : closePanel;
+}
+
 $("msgBtn").onclick = inbox;
 $("meBtn").onclick = profile;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
 setInterval(async () => { if (ME()) { await loadMsgs(); if (current && !$("panel").hidden && document.activeElement?.id !== "mtx") renderThread(); } else dots(); }, 15000);
 setTimeout(() => { loadMsgs(); dots(); }, 2500);
-return { openThread, inbox, profile, dots };
+return { openThread, inbox, profile, dots, news, legal };
 })();

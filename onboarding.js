@@ -50,14 +50,18 @@ function account() {
   if (!sb) {
     show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Crée ton compte</h2>
       <p>La création de compte arrive très bientôt. En attendant, tu peux explorer la carte.</p>
-      <button type="button" id="accLater">Explorer la carte</button></div>`);
+      <button type="button" id="accLater">Explorer la carte</button>
+      <p class="legalnote">À lire : la <button type="button" data-legal="charte">charte</button> et la <button type="button" data-legal="privacy">politique de vie privée</button>.</p></div>`);
+    $("onb").querySelectorAll("[data-legal]").forEach(x => x.onclick = () => window.BANC_SOCIAL.legal(x.dataset.legal));
     $("accLater").onclick = close; return;
   }
   show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Crée ton compte</h2>
     <p>Ton compte signe tes bancs et tes souvenirs. Pas de mot de passe : on t'envoie un code par e-mail.</p>
     <form id="accForm"><label class="f" for="accMail">Ton e-mail</label><input type="email" id="accMail" autocomplete="email" inputmode="email" required>
     <button type="submit" id="accSend">Recevoir mon code</button><p class="err" id="accErr"></p></form>
-    <button type="button" class="ghost light" id="accLater">Plus tard, juste regarder</button></div>`);
+    <button type="button" class="ghost light" id="accLater">Plus tard, juste regarder</button>
+    <p class="legalnote">En continuant, tu acceptes la <button type="button" data-legal="charte">charte</button> et la <button type="button" data-legal="privacy">politique de vie privée</button>.</p></div>`);
+  $("onb").querySelectorAll("[data-legal]").forEach(x => x.onclick = () => window.BANC_SOCIAL.legal(x.dataset.legal));
   $("accLater").onclick = () => { store.set("banc-later", "1"); close(); };
   $("accForm").onsubmit = async e => {
     e.preventDefault(); email = $("accMail").value.trim().toLowerCase();
@@ -92,7 +96,7 @@ async function afterLogin(user) {
   $("psForm").onsubmit = async e => {
     e.preventDefault(); const pseudo = $("ps").value.replace(/\s+/g, " ").trim();
     if (pseudo.length < 2) return $("psErr").textContent = "Au moins 2 caractères.";
-    if (/(https?:|www\.|@|\d{6,})/i.test(pseudo)) return $("psErr").textContent = "Pas de lien, d'e-mail ni de numéro.";
+    if (window.BANC?.bad(pseudo)) return $("psErr").textContent = "Ce pseudo ne passe pas la modération (pas d'insulte, de lien, d'e-mail ni de numéro).";
     $("psOk").disabled = true;
     const r = await sb.from("profiles").upsert({ id: user.id, pseudo });
     if (r.error) { $("psErr").textContent = r.error.code === "23505" ? "Ce pseudo est déjà pris." : "Enregistrement impossible."; $("psOk").disabled = false; return; }

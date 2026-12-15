@@ -120,9 +120,9 @@ button.light{color:#fff;border-color:rgba(255,255,255,.6)}
 .tabbar{display:flex;justify-content:space-between;align-items:center;padding:8px 28px calc(8px + env(safe-area-inset-bottom));background:#1c1c1e;color:#fff;z-index:850;position:relative}
 .tabbar button{position:relative;background:none;color:#fff;width:56px;height:52px;padding:0;display:grid;place-items:center;border-radius:14px}
 .tabbar svg{width:30px;height:30px}
-.tabbar .avatar{width:40px;height:40px;border-radius:50%;background:#3a3a3c;display:grid;place-items:center;overflow:hidden;font:800 17px Archivo,sans-serif;color:#fff}
-.tabbar .avatar svg{width:26px;height:26px;color:#aeaeb2}
-.tabbar .avatar.on{background:var(--y);color:#1F5132}
+.tabbar .avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;overflow:hidden;color:#fff}
+.tabbar .avatar svg{width:30px;height:30px}
+.tabbar .avatar.on{box-shadow:0 0 0 2px #fff}
 .dot{position:absolute;right:8px;bottom:9px;width:11px;height:11px;border-radius:50%;background:#ff3b30;border:2px solid #1c1c1e;display:none}
 .dot.on{display:block}
 .search{display:none}
@@ -170,6 +170,28 @@ body.onb-open .tabbar{visibility:hidden}
 .kpis b{display:block;font-size:26px;line-height:1.1}
 .kpis span{font-size:13px;color:var(--mute)}
 body.panel-open .fab,body.panel-open .gps,body.panel-open .herebtn{display:none}
-.tabbar .avatar .av{width:40px!important;height:40px!important}
+.tabbar .avatar .av{width:32px!important;height:32px!important;font-size:15px!important;background:transparent;color:#fff;border:0}
+.tabbar .avatar img.av{background:#3a3a3c}
 .maplibregl-ctrl-top-right{top:60px}
 body.searching .maplibregl-ctrl-top-right{top:64px}
+
+/* v26 : carte allégée */
+.fab-add{bottom:76px!important;background:var(--g);color:var(--y)}
+.fab-add svg{width:26px;height:26px}
+body.picking .fab-add,body.panel-open .fab-add,body.searching .fab-add{display:none}
+.herebtn{display:none}
+body.panned:not(.picking):not(.searching):not(.panel-open) .herebtn{display:block}
+.prof-news li b{color:var(--ink)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:8px 0 4px}
+.badge-c{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 6px;border-radius:14px;background:var(--card);border:1px solid rgba(127,127,127,.18);font-size:12px;line-height:1.25}
+.badge-c i{font-style:normal;font-size:28px;width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--y)}
+.badge-c.off{opacity:.38;filter:grayscale(1)}
+.legal h3{margin-top:18px}
+.legal p,.legal li{font-size:15px;line-height:1.5}
+.legal ul{padding-left:20px}
+.panel.top{z-index:2100;bottom:0}
+.acc .legalnote{font-size:13px;opacity:.85;margin-top:14px}
+.acc .legalnote button{background:none;color:var(--y);padding:0;min-height:0;font:inherit;text-decoration:underline}
+.rep{background:none;color:var(--mute);font-size:13px;min-height:32px;padding:0 6px;text-decoration:underline;font-weight:500}
+.rep[data-dm],#dmBaptiser{color:var(--ink);font-weight:700}
+main:has(.sheet.open) .herebtn{display:none!important}

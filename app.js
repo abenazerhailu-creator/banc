@@ -9,7 +9,17 @@ const S = { osm: [], rows: {}, mems: [], visits: [], sel: null, pos: null, acc: 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = t => t ? new Date(t).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" }) : "";
 const clean = t => t.replace(/\s+/g, " ").trim();
-const BAD = /(https?:|www\.|\d{6,}|@|\b(con|connard|salope|pute|merde|encul|nique)\w*)/i;
+// modération côté appareil : insultes FR / NL / EN (avec les variantes l33t et lettres répétées) + coordonnées
+const norm = t => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+  .replace(/[0@4]/g, c => ({ "0": "o", "@": "a", "4": "a" })[c]).replace(/[1!|]/g, "i").replace(/3/g, "e").replace(/[5$]/g, "s").replace(/7/g, "t")
+  .replace(/(\w)\1{2,}/g, "$1$1");
+const once = t => t.replace(/(\w)\1+/g, "$1"); // « fuuuck » → « fuck »
+const INSULT_STEMS = "connard|connass|salop|salaud|encul|enculer|nique|niquer|batard|enfoir|bougnoul|youpin|negre|negro|bicot|gouine|tapette|abruti|pouffiass|trouduc|klootzak|godverdom|flikker|nikker|neuk|kutwijf|hoerenjong|fuck|shit|bitch|cunt|whore|slut|nigg|fagg|asshole|motherf|wanker|twat";
+const INSULT_WORDS = "con|cons|conne|connes|pute|putes|putain|merde|merdes|pd|pede|pedes|fdp|ntm|tg|bite|bites|suce|suceur|suceuse|debile|mongol|mongole|attarde|kut|hoer|hoeren|lul|tering|mongool|sukkel|dick|dicks|retard|bastard|bastards|crap";
+const INSULT = new RegExp(`\\b(?:(?:${INSULT_STEMS})\\w*|(?:${INSULT_WORDS}))\\b|ta gueule|nique ta|fils de p`, "i");
+const CONTACT = /(https?:|www\.|\.(com|be|fr|net|org|nl)\b|@|(\d[\s.\-/]?){8,}|\d{6,})/i;
+const insult = t => { const n = norm(t || ""); return INSULT.test(n) || INSULT.test(once(n)); };
+const bad = t => insult(t) || CONTACT.test(t || "");
 function dist(a, b) { // mètres
   const R = 6371000, r = x => x * Math.PI / 180;
   const dLat = r(b[0] - a[0]), dLng = r(b[1] - a[1]);
@@ -153,11 +163,14 @@ async function loadOsm(bbox) {
 // bancs autour de la position de la personne (une fois), et bouton « Chercher ici »
 let aroundMeDone = false;
 function loadAround(lat, lng) { return loadOsm([lat - 0.006, lng - 0.009, lat + 0.006, lng + 0.009]); }
+// « Chercher les bancs ici » n'apparaît que quand on a déplacé la carte soi-même
+map.on("moveend", e => { if (e.originalEvent && !S.adding && map.getZoom() >= 14) document.body.classList.add("panned"); });
 $("hereBtn").onclick = async () => {
   if (map.getZoom() < 14) return toast("Zoome un peu plus pour chercher les bancs.");
   const b = map.getBounds(); $("hereBtn").disabled = true; $("hereBtn").textContent = "Recherche…";
   const n = await loadOsm([b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]);
   $("hereBtn").disabled = false; $("hereBtn").textContent = "Chercher les bancs ici";
+  if (n >= 0) document.body.classList.remove("panned");
   if (n >= 0) toast(n ? `${n} banc${n > 1 ? "s" : ""} trouvé${n > 1 ? "s" : ""} dans cette zone.` : "Aucun banc connu ici. Tu peux en ajouter.");
 };
 
@@ -199,6 +212,7 @@ async function refresh() {
   const pr = await S.sb.from("profiles").select("id,pseudo,avatar_url");
   if (!pr.error) { S.profiles = {}; for (const p of pr.data) S.profiles[p.id] = p; }
   draw();
+  window.BANC_SOCIAL?.news();
   const a = document.activeElement;
   if (S.sel && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT"))) render();
 }
@@ -276,28 +290,29 @@ function render() {
       <div class="row"><button type="button" id="nameBtn" ${near && can ? "" : "disabled"}>Baptiser</button></div><p class="err" id="nmErr"></p>`;
   } else {
     const who = S.profiles?.[b.named_by]?.pseudo;
-    h += `<span class="plaque">Banc ${esc(b.name)}</span>` + (who ? `<p class="meta">Baptisé par ${esc(who)}${S.me && b.named_by !== S.me ? ` · <button class="rep" type="button" id="dmBaptiser">Lui écrire</button>` : ""}</p>` : "");
+    h += `<span class="plaque">Banc ${esc(b.name)}</span><p class="meta">${who ? `Baptisé par ${esc(who)}` : ""}${who && S.me && b.named_by !== S.me ? ` · <button class="rep" type="button" id="dmBaptiser">Lui écrire</button>` : ""}${S.sb && b.named_by !== S.me ? ` <button class="rep" type="button" data-rep="${esc(b.id)}" data-kind="bench">Signaler le nom</button>` : ""}</p>`;
   }
   h += `<div class="row"><button type="button" class="ghost" id="visitBtn" ${near && can && !iWas ? "" : "disabled"}>${iWas ? "Tu es déjà passé ici" : "J'étais là"}</button></div>`;
   h += `<h3>Souvenirs</h3>`;
   if (!mems.length) h += `<p class="meta">Aucun souvenir pour l'instant. Sois le premier.</p>`;
   else if (!read) h += `<div class="locked">${mems.length} souvenir${mems.length > 1 ? "s" : ""} t'attend${mems.length > 1 ? "ent" : ""} ici. Approche-toi du banc pour les lire.</div>`;
-  else h += mems.map(m => `<div class="mem"><p>${esc(m.body)}</p><span>${esc(m.sign || "Anonyme")} · ${esc(fmt(m.created_at))}</span>${m.shown_author && S.me && m.shown_author !== S.me ? ` <button class="rep" type="button" data-dm="${esc(m.shown_author)}">Écrire</button>` : ""} <button class="rep" type="button" data-rep="${esc(m.id)}">Signaler</button></div>`).join("");
+  else h += mems.map(m => `<div class="mem"><p>${esc(m.body)}</p><span>${esc(m.sign || "Anonyme")} · ${esc(fmt(m.created_at))}</span>${m.shown_author && S.me && m.shown_author !== S.me ? ` <button class="rep" type="button" data-dm="${esc(m.shown_author)}">Écrire</button>` : ""} <button class="rep" type="button" data-rep="${esc(m.id)}" data-kind="memory">Signaler</button></div>`).join("");
   h += `<h3>Laisser un souvenir</h3><textarea id="mx" maxlength="300" placeholder="Ici, Sebastien et Amandine se sont embrassés pour la première fois…"></textarea><div class="count" id="mc">0 / 300</div>
     <label class="f" for="sg">Signature</label><input type="text" id="sg" maxlength="30" placeholder="Pseudo, prénom, ou vide pour anonyme">
     <div class="row"><button type="button" id="memBtn" ${near && can ? "" : "disabled"}>Déposer le souvenir</button></div><p class="err" id="mErr"></p>`;
   if (!S.sb) h += `<p class="note">L'enregistrement n'est pas encore disponible : tu peux explorer, mais pas écrire.</p>`;
   else if (!S.me) h += `<div class="row"><button type="button" id="accBtn">Crée ton compte pour baptiser et écrire</button></div>`;
-  h += `<p class="note">Pas d'insultes, pas de numéros ni d'adresses, prénoms seulement.</p>`;
+  h += `<p class="note">Pas d'insultes, pas de numéros ni d'adresses, prénoms seulement. <button class="rep" type="button" id="charterLink">Lire la charte</button></p>`;
   $("sheet").innerHTML = h;
   $("xBtn").onclick = closeSheet;
+  $("charterLink").onclick = () => window.BANC_SOCIAL.legal("charte");
   if ($("accBtn")) $("accBtn").onclick = () => window.BANC_ONB.account();
   if (S.pseudo && $("sg")) $("sg").value = S.pseudo;
   $("mx").oninput = e => $("mc").textContent = e.target.value.length + " / 300";
   if ($("nameBtn")) $("nameBtn").onclick = () => baptise(b);
   $("visitBtn").onclick = () => visit(b);
   $("memBtn").onclick = () => addMem(b);
-  $("sheet").querySelectorAll("[data-rep]").forEach(x => x.onclick = () => report(x.dataset.rep, x));
+  $("sheet").querySelectorAll("[data-rep]").forEach(x => x.onclick = () => report(x.dataset.kind, x.dataset.rep, x));
   $("sheet").querySelectorAll("[data-dm]").forEach(x => x.onclick = () => window.BANC_SOCIAL.openThread(x.dataset.dm, b.id));
   if ($("dmBaptiser")) $("dmBaptiser").onclick = () => window.BANC_SOCIAL.openThread(b.named_by, b.id);
   updateDist();
@@ -307,10 +322,10 @@ function render() {
 async function baptise(b) {
   const name = clean($("nm").value), mt = clean($("mt").value);
   if (name.length < 2) return $("nmErr").textContent = "Donne-lui un nom d'au moins 2 lettres.";
-  if (BAD.test(name) || BAD.test(mt)) return $("nmErr").textContent = "Ce nom ne passe pas la modération.";
+  if (bad(name) || bad(mt)) return $("nmErr").textContent = "Ce nom ne passe pas la modération.";
   $("nameBtn").disabled = true;
   const row = { name, matricule: mt || null, named_at: new Date().toISOString(), named_by: S.me };
-  const r = b.custom
+  const r = S.rows[b.id]
     ? await S.sb.from("benches").update(row).eq("id", b.id).is("name", null).select()
     : await S.sb.from("benches").insert({ id: b.id, lat: b.lat, lng: b.lng, ...row }).select();
   if (r.error || !r.data?.length) { $("nmErr").textContent = "Quelqu'un vient sans doute de le baptiser."; await refresh(); return; }
@@ -325,7 +340,7 @@ async function visit(b) {
 async function addMem(b) {
   const body = clean($("mx").value), sign = clean($("sg").value);
   if (body.length < 3) return $("mErr").textContent = "Écris quelques mots.";
-  if (BAD.test(body) || BAD.test(sign)) return $("mErr").textContent = "Pas de liens, numéros, adresses e-mail ou insultes.";
+  if (bad(body) || bad(sign)) return $("mErr").textContent = "Pas de liens, numéros, adresses e-mail ou insultes.";
   $("memBtn").disabled = true;
   const r = await S.sb.from("memories").insert({ bench_id: b.id, body, sign: sign || null, author: S.me });
   if (r.error) { $("mErr").textContent = "Enregistrement refusé."; $("memBtn").disabled = false; return; }
@@ -333,10 +348,12 @@ async function addMem(b) {
   $("mx").value = ""; document.activeElement?.blur();
   await refresh();
 }
-async function report(id, btn) {
+async function report(kind, id, btn) {
+  if (needAccount()) return;
+  if (!confirm(kind === "bench" ? "Signaler ce nom de banc comme choquant ou inapproprié ?" : "Signaler ce souvenir comme choquant, faux ou inapproprié ?")) return;
   btn.disabled = true;
-  const r = await S.sb.from("reports").insert({ kind: "memory", target: id, reporter: S.me });
-  toast(r.error ? "Déjà signalé." : "Merci, ce souvenir sera relu.");
+  const r = await S.sb.from("reports").insert({ kind, target: id, reporter: S.me });
+  toast(r.error ? "Tu l'as déjà signalé." : kind === "bench" ? "Merci. Au bout de 3 signalements, le nom est retiré." : "Merci. Au bout de 3 signalements, le souvenir est masqué.");
 }
 // ---------- ajouter un banc : repère à placer + photo obligatoire ----------
 const ADD = { photo: null };
@@ -357,7 +374,7 @@ function startAdd() {
   if (needAccount()) return;
   closeSheet(); S.adding = true; ADD.photo = null;
   if (S.pos && !DEMO) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 18.5) });
-  document.body.classList.add("picking"); $("addBtn").textContent = "Annuler";
+  document.body.classList.add("picking"); document.body.classList.remove("panned");
   $("sheet").innerHTML = `<div class="grip"></div><h2>Ajouter un banc</h2>
     <p class="meta">Déplace la carte pour mettre le repère exactement sur le banc.</p>
     <div id="pickInfo" class="dist"></div>
@@ -378,7 +395,7 @@ function startAdd() {
   $("pickOk").onclick = saveBench;
   pickCheck();
 }
-function stopAdd() { map.setPadding({ top: 0, left: 0, right: 0, bottom: 0 }); S.adding = false; document.body.classList.remove("picking"); $("addBtn").textContent = "+ Banc"; $("sheet").classList.remove("open", "short"); }
+function stopAdd() { map.setPadding({ top: 0, left: 0, right: 0, bottom: 0 }); S.adding = false; document.body.classList.remove("picking"); $("sheet").classList.remove("open", "short"); }
 function shrink(file) { // photo réduite à 1280 px, JPEG
   return new Promise((res, rej) => {
     const img = new Image(); img.onload = () => {
@@ -444,6 +461,6 @@ $("searchForm").addEventListener("submit", async e => { e.preventDefault(); cons
 $("q").addEventListener("focus", () => { if (S.sel) closeSheet(); if (sItems.length && $("q").value.trim().length >= 3) $("results").hidden = false; });
 map.on("click", () => { $("results").hidden = true; if (!$("q").value.trim()) document.body.classList.remove("searching"); });
 
-window.BANC = { S, esc, toast, open, closeSheet, map, fmt, refresh, loadMe, needAccount };
+window.BANC = { S, esc, toast, open, closeSheet, map, fmt, refresh, loadMe, needAccount, bad, insult };
 loadStatic(); initDb(); startGps();
 })();

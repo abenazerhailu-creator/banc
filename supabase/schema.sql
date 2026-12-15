@@ -88,8 +88,14 @@ begin
   if new.kind = 'memory' and (select count(*) from reports where kind = 'memory' and target = new.target) >= 3 then
     update memories set hidden = true where id::text = new.target;
   end if;
+  -- Un nom de banc signalé 3 fois est retiré : le banc peut être rebaptisé
+  if new.kind = 'bench' and (select count(*) from reports where kind = 'bench' and target = new.target) >= 3 then
+    update benches set name = null, named_by = null, named_at = null, matricule = null where id = new.target;
+    delete from reports where kind = 'bench' and target = new.target;
+  end if;
   return new;
 end $$;
+
 drop trigger if exists reports_auto_hide on public.reports;
 create trigger reports_auto_hide after insert on public.reports
   for each row execute function public.auto_hide();
