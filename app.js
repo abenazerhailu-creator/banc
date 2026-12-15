@@ -122,11 +122,42 @@ let STATIC_BOX = [0, 0, 0, 0]; // calculé d'après les bancs enregistrés
 const inStatic = (lat, lng) => lat >= STATIC_BOX[0] && lat <= STATIC_BOX[2] && lng >= STATIC_BOX[1] && lng <= STATIC_BOX[3];
 const MAT = { wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre", plastic: "en plastique" };
 const whereOf = t => [t.backrest === "no" ? "sans dossier" : "", MAT[t.material] || ""].filter(Boolean).join(", ") || "banc public";
+const addStatic = raw => {
+  for (const b of raw) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push({ id: b.id, lat: b.lat, lng: b.lng, where: whereOf(b), inscription: b.inscription || "" }); }
+};
+// tuiles de bancs (Bruxelles et périphérie), chargées seulement là où l'on regarde
+let TILES = null; const TILE_DONE = new Set();
+async function loadTiles(s, w, n, e) {
+  if (!TILES) return;
+  const z = TILES.size, jobs = [];
+  for (let i = Math.floor(s / z); i <= Math.floor(n / z); i++)
+    for (let j = Math.floor(w / z); j <= Math.floor(e / z); j++) {
+      const key = `${i}_${j}`;
+      if (!TILES.tiles[key] || TILE_DONE.has(key) || jobs.length >= 30) continue;
+      TILE_DONE.add(key);
+      jobs.push(fetch(`data/tiles/${key}.json?v=${TILES.v}`).then(r => r.ok ? r.json() : Promise.reject()).then(addStatic).catch(() => TILE_DONE.delete(key)));
+    }
+  if (!jobs.length) return;
+  await Promise.all(jobs); draw();
+}
+function loadTilesInView() {
+  if (map.getZoom() < 11.5) return;
+  const b = map.getBounds(); loadTiles(b.getSouth(), b.getWest(), b.getNorth(), b.getEast());
+}
+map.on("moveend", loadTilesInView);
 async function loadStatic() {
+  const v = Math.floor(Date.now() / 36e5);
   try {
-    const r = await fetch("data/benches.json?v=" + Math.floor(Date.now() / 36e5));
-    const list = (await r.json()).map(b => ({ id: b.id, lat: b.lat, lng: b.lng, where: whereOf(b), inscription: b.inscription || "" }));
-    for (const b of list) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push(b); }
+    const r = await fetch("data/tiles/index.json?v=" + v);
+    if (!r.ok) throw 0;
+    TILES = await r.json(); STATIC_BOX = TILES.box;
+    loadTilesInView();
+    if (S.pos) loadTiles(S.pos[0] - 0.01, S.pos[1] - 0.015, S.pos[0] + 0.01, S.pos[1] + 0.015);
+    return;
+  } catch (e) {}
+  try { // ancien fichier unique, en attendant les tuiles
+    const list = await (await fetch("data/benches.json?v=" + v)).json();
+    addStatic(list);
     if (list.length) STATIC_BOX = [Math.min(...list.map(b => b.lat)), Math.min(...list.map(b => b.lng)), Math.max(...list.map(b => b.lat)), Math.max(...list.map(b => b.lng))];
     draw();
   } catch (e) { toast("Les bancs n'ont pas pu être chargés. Vérifie ta connexion puis recharge la page."); }
@@ -156,12 +187,13 @@ async function loadOsm(bbox) {
       return merge(list);
     } catch (e) {}
   }
-  toast("Impossible de charger les bancs OpenStreetMap pour l'instant. Réessaie avec « Chercher les bancs ici ».");
+  toast("Les bancs de cette zone n'ont pas pu être chargés (service OpenStreetMap saturé). Réessaie dans un instant avec « Chercher les bancs ici ».");
+  document.body.classList.add("panned");
   return -1;
   } finally { osmPending--; setStatus(); release(); }
 }
 // bancs autour de la position de la personne (une fois), et bouton « Chercher ici »
-let aroundMeDone = false;
+let aroundMeDone = false, aroundMeDone2 = false;
 function loadAround(lat, lng) { return loadOsm([lat - 0.006, lng - 0.009, lat + 0.006, lng + 0.009]); }
 // « Chercher les bancs ici » n'apparaît que quand on a déplacé la carte soi-même
 map.on("moveend", e => { if (e.originalEvent && !S.adding && map.getZoom() >= 14) document.body.classList.add("panned"); });
@@ -239,7 +271,8 @@ function startGps() {
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
     updateCommune(S.pos[0], S.pos[1]);
-    if (!aroundMeDone && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone = true; loadAround(S.pos[0], S.pos[1]); }
+    if (!aroundMeDone && TILES) { aroundMeDone = true; loadTiles(S.pos[0] - 0.01, S.pos[1] - 0.015, S.pos[0] + 0.01, S.pos[1] + 0.015); }
+    if (!aroundMeDone2 && (TILES || STATIC_BOX[0]) && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone2 = true; loadAround(S.pos[0], S.pos[1]); }
     if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
     if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
     else meMarker.setLngLat([S.pos[1], S.pos[0]]);
@@ -451,7 +484,7 @@ function choose(i) {
   const el = document.createElement("div"); el.className = "place";
   placeMarker = new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([lng, lat]).addTo(map);
   map.flyTo({ center: [lng, lat], zoom: 17 });
-  loadAround(lat, lng); // bancs autour de l'adresse
+  if (inStatic(lat, lng)) loadTiles(lat - 0.01, lng - 0.015, lat + 0.01, lng + 0.015); else loadAround(lat, lng); // bancs autour de l'adresse
 }
 $("q").addEventListener("input", e => {
   clearTimeout(sTimer); const t = e.target.value.trim();

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/benches.yml", "config.js"]
+    paths: [".github/workflows/benches.yml", "scripts/build_tiles.py"]
   schedule:
     - cron: "17 4 * * 1"   # chaque lundi
 
@@ -16,21 +16,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Télécharger les bancs autour du parc Tenbosch
+      - name: Télécharger les bancs de Bruxelles et de sa périphérie
         run: |
           set -e
-          # Zone autour du parc Tenbosch + toute la commune d'Uccle (limite administrative)
-          Q='[out:json][timeout:120];area["boundary"="administrative"]["admin_level"="8"]["name:fr"="Uccle"]->.uccle;(node["amenity"="bench"](50.8050,4.3400,50.8350,4.3900);node["amenity"="bench"](area.uccle););out;'
+          # Région bruxelloise + périphérie (Halle, Sint-Pieters-Leeuw, Vilvoorde, Zaventem, Tervuren, Waterloo…)
+          Q='[out:json][timeout:300];node["amenity"="bench"](50.66,4.05,50.98,4.66);out;'
+          ok=0
           for host in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter; do
-            if curl -sf -m 180 -A "BANC-bench-map (github.com/${GITHUB_REPOSITORY})" --data-urlencode "data=$Q" "$host" -o raw.json && jq -e '.elements' raw.json >/dev/null; then break; fi
+            if curl -sf -m 320 -A "BANC-bench-map (github.com/${GITHUB_REPOSITORY})" --data-urlencode "data=$Q" "$host" -o raw.json && jq -e '.elements' raw.json >/dev/null; then ok=1; break; fi
           done
-          jq -c '[.elements | unique_by(.id)[] | {id: ("osm-" + (.id|tostring)), lat, lng: .lon, backrest: .tags.backrest, material: .tags.material, inscription: .tags.inscription}]' raw.json > data/benches.json
+          [ "$ok" = 1 ] || { echo "Overpass indisponible"; exit 1; }
+          python3 scripts/build_tiles.py raw.json data/tiles
           rm raw.json
-          N=$(jq length data/benches.json); echo "Bancs : $N"
-          if [ "$N" -lt 100 ]; then echo "Trop peu de bancs, on garde l'ancien fichier"; git checkout data/benches.json; exit 1; fi
       - name: Enregistrer
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/benches.json
+          git add -A data
           git diff --cached --quiet || (git commit -m "Bancs OpenStreetMap mis à jour" && git push)
