@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Caveat:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <header>
@@ -24,23 +24,23 @@
   <div id="map" aria-label="Carte des bancs"></div>
   <div class="picker" aria-hidden="true"><svg viewBox="0 0 44 56"><path d="M22 54C22 54 4 32 4 20a18 18 0 0 1 36 0c0 12-18 34-18 34z" fill="#1F5132" stroke="#fff" stroke-width="3"/><path d="M13 15h18v3H13zM12 20h20v3H12zM14 23h2v5h-2zM28 23h2v5h-2z" fill="#FFC629"/></svg></div>
   <button id="hereBtn" class="herebtn" type="button">Chercher les bancs ici</button>
-  <button id="locBtn" class="fab" type="button" aria-label="Me recentrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 2.9L13.4 21z" fill="currentColor"/></svg></button>
+  <button id="locBtn" class="fab" type="button" aria-label="Me localiser"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   <div id="gps" class="gps">Recherche de ta position…</div>
   <div class="toast" id="toast" role="status"></div>
   <section class="sheet" id="sheet" aria-live="polite"></section>
 </main>
 <nav class="tabbar" aria-label="Navigation">
-  <button id="msgBtn" type="button" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 10.6l6.6 2.8L13.4 20z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg><i class="dot" id="msgDot"></i></button>
+  <button id="msgBtn" type="button" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M8 8.5h8M8 12h5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg><i class="dot" id="msgDot"></i></button>
   <button id="searchBtn" type="button" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   <button id="meBtn" type="button" aria-label="Mon profil"><span class="avatar" id="avatar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4 21c1-4.5 4.2-6.5 8-6.5s7 2 8 6.5" fill="currentColor"/></svg></span><i class="dot" id="meDot"></i></button>
 </nav>
 <div id="onb" class="onb" hidden></div>
 <div id="panel" class="panel" hidden></div>
-<script src="config.js?v=23"></script>
+<script src="config.js?v=24"></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="onboarding.js?v=23"></script>
-<script src="app.js?v=23"></script>
-<script src="social.js?v=23"></script>
+<script src="onboarding.js?v=24"></script>
+<script src="app.js?v=24"></script>
+<script src="social.js?v=24"></script>
 </body>
 </html>
