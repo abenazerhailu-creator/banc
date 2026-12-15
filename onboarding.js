@@ -9,9 +9,10 @@ const SLIDES = [
   { t: "Chaque banc a une histoire", lines: ["Un premier rendez-vous", "Une pause entre deux cours", "Des heures à refaire le monde"], end: "BANC est le répertoire des bancs de ta ville !",
     a: `<svg viewBox="0 0 240 200"><circle cx="190" cy="40" r="22" fill="#FFC629" opacity=".9"/>${BENCH()}<path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>` },
   { t: "Donne-lui un nom", p: "Le premier qui trouve un banc sans nom le baptise, comme on donne un nom à une rue. Ton nom, celui de ta grand-mère, d'un ami. Pour toujours.",
-    a: `<svg viewBox="0 0 240 200"><g fill="#2f7a4b"><rect x="28" y="44" width="184" height="46" rx="8"/><rect x="30" y="120" width="180" height="18" rx="5"/><rect x="48" y="138" width="14" height="44" rx="4"/><rect x="178" y="138" width="14" height="44" rx="4"/><rect x="58" y="90" width="10" height="30"/><rect x="172" y="90" width="10" height="30"/></g><text id="typeName" x="120" y="78" text-anchor="middle" font-family="Caveat, 'Bradley Hand', cursive" font-weight="700" font-size="34" fill="#FFC629"></text><path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>`, type: "Banc Amandine" },
-  { t: "Laisse un souvenir", p: "« Ici, Sebastien et Amandine se sont embrassés pour la première fois. » Écris ce que tu as vécu sur ce banc, ou marque simplement que tu es passé par là.",
-    a: `<svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<path d="M70 10h120a14 14 0 0 1 14 14v34a14 14 0 0 1-14 14h-70l-22 16v-16h-28a14 14 0 0 1-14-14V24a14 14 0 0 1 14-14z" fill="#fff"/><path d="M78 32h104M78 48h70" stroke="#1F5132" stroke-width="6" stroke-linecap="round"/></svg>` },
+    a: `<svg viewBox="0 0 240 200"><g fill="#2f7a4b"><rect x="28" y="44" width="184" height="46" rx="8"/><rect x="30" y="120" width="180" height="18" rx="5"/><rect x="48" y="138" width="14" height="44" rx="4"/><rect x="178" y="138" width="14" height="44" rx="4"/><rect x="58" y="90" width="10" height="30"/><rect x="172" y="90" width="10" height="30"/></g><text id="typeName" x="120" y="78" text-anchor="middle" font-family="Caveat, 'Bradley Hand', cursive" font-weight="700" font-size="34" fill="#FFC629"></text><path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>`, type: "Banc Amandine", typeId: "typeName", speed: 110, fit: true },
+  { t: "Laisse un souvenir", p: "Écris ce que tu as vécu sur ce banc, ou marque simplement que tu es passé par là.",
+    a: `<div class="bubble"><span id="typeMem"></span><i class="caret"></i></div><svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>`,
+    type: "Amandine et Sébastien se sont embrassés pour la première fois ici.", typeId: "typeMem", speed: 55 },
   { t: "Assieds-toi et lis", p: "Les souvenirs ne se lisent qu'à côté du banc. Découvre ce que d'autres ont vécu à l'endroit exact où tu es assis.", hint: "Peut-être quelqu'un que tu connais.",
     a: `<svg viewBox="0 0 240 200">${BENCH()}<circle cx="120" cy="46" r="30" fill="#0a84ff" opacity=".25"/><circle cx="120" cy="46" r="12" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>` }
 ];
@@ -26,14 +27,15 @@ function carousel() {
     <div class="onb-foot"><div class="dots">${SLIDES.map((_, i) => `<i data-i="${i}"></i>`).join("")}</div><button type="button" id="onbNext">Suivant</button></div>`);
   const sl = $("slides"), dots = [...document.querySelectorAll(".dots i")];
   const idx = () => Math.round(sl.scrollLeft / sl.clientWidth);
-  let typed = false;
-  const type = () => {
-    const el = document.getElementById("typeName"), txt = SLIDES[1].type; if (!el || typed) return; typed = true;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = txt; return; }
-    const fit = () => { el.removeAttribute("textLength"); if (el.getComputedTextLength() > 172) { el.setAttribute("textLength", "172"); el.setAttribute("lengthAdjust", "spacingAndGlyphs"); } };
-    let k = 0; const step = () => { el.textContent = txt.slice(0, ++k); fit(); if (k < txt.length) setTimeout(step, 110 + Math.random() * 90); }; setTimeout(step, 350);
+  const typed = new Set();
+  const type = i => {
+    const s = SLIDES[i]; if (!s.type || typed.has(i)) return; typed.add(i);
+    const el = document.getElementById(s.typeId); if (!el) return;
+    const fit = () => { if (!s.fit) return; el.removeAttribute("textLength"); if (el.getComputedTextLength() > 172) { el.setAttribute("textLength", "172"); el.setAttribute("lengthAdjust", "spacingAndGlyphs"); } };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = s.type; fit(); el.parentNode.classList.add("done"); return; }
+    let k = 0; const step = () => { el.textContent = s.type.slice(0, ++k); fit(); if (k < s.type.length) setTimeout(step, s.speed + Math.random() * s.speed * .8); else el.parentNode.classList.add("done"); }; setTimeout(step, 350);
   };
-  const upd = () => { const i = idx(); if (i === 1) type(); dots.forEach((d, k) => d.classList.toggle("on", k === i)); $("onbNext").textContent = i === SLIDES.length - 1 ? "Créer mon compte" : "Suivant"; };
+  const upd = () => { const i = idx(); type(i); dots.forEach((d, k) => d.classList.toggle("on", k === i)); $("onbNext").textContent = i === SLIDES.length - 1 ? "Créer mon compte" : "Suivant"; };
   sl.addEventListener("scroll", () => requestAnimationFrame(upd), { passive: true });
   const go = i => sl.scrollTo({ left: i * sl.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   $("onbNext").onclick = () => { const i = idx(); i < SLIDES.length - 1 ? go(i + 1) : finishSlides(); };
