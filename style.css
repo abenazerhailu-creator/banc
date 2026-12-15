@@ -197,3 +197,7 @@ body.panned:not(.picking):not(.searching):not(.panel-open) .herebtn{display:bloc
 main:has(.sheet.open) .herebtn{display:none!important}
 .codebox{margin:14px 0;text-align:left}
 .codebox summary{cursor:pointer;font-size:14px;opacity:.9}
+.acts{gap:10px;flex-wrap:wrap}
+.namebox{margin-top:14px;padding:14px;border-radius:16px;background:var(--bg);border:2px solid var(--y)}
+.namebox h3{margin-top:0}
+textarea:disabled,input:disabled{opacity:.55}

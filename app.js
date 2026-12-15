@@ -265,7 +265,7 @@ function updateDist() {
   const d = distTo(b), near = d <= C.NEAR_WRITE_M;
   el.className = "dist" + (near ? " ok" : "");
   el.textContent = DEMO ? "Mode test : la distance est ignorée." : d === Infinity ? "Position inconnue : active la localisation." :
-    near ? `Tu es à côté de ce banc (${Math.round(d)} m).` : `Tu es à ${Math.round(d)} m. Approche-toi à moins de ${C.NEAR_WRITE_M} m pour baptiser et écrire.`;
+    near ? `Tu es à côté de ce banc (${Math.round(d)} m).` : `Tu es à ${d >= 1000 ? (d / 1000).toFixed(1).replace(".", ",") + " km" : Math.round(d) + " m"}. Approche-toi à moins de ${C.NEAR_WRITE_M} m pour baptiser, marquer ton passage et écrire.`;
   const wasNear = el.dataset.near === "1", wasRead = el.dataset.read === "1", read = d <= C.NEAR_READ_M;
   if (el.dataset.near && (wasNear !== near || wasRead !== read)) render();
   el.dataset.near = near ? "1" : "0"; el.dataset.read = read ? "1" : "0";
@@ -277,31 +277,31 @@ function render() {
   const iWas = vis.some(v => v.visitor === S.me);
   const d = distTo(b), near = d <= C.NEAR_WRITE_M, read = d <= C.NEAR_READ_M, can = !!(S.sb && S.me);
   let h = `<div class="grip"></div><button class="close" type="button" id="xBtn" aria-label="Fermer">×</button>`;
-  h += b.name ? `<h2>Banc ${esc(b.name)}</h2><p class="meta">Baptisé le ${esc(fmt(b.named_at))}${b.matricule ? " · matricule " + esc(b.matricule) : ""} · ${esc(b.where || "")}</p>`
-              : `<h2>Banc sans nom</h2><p class="meta">${esc(b.where || "")}${b.matricule ? " · matricule " + esc(b.matricule) : ""}</p>`;
+  // 1. en-tête : nom, infos, photo, distance
+  const who = b.name && S.profiles?.[b.named_by]?.pseudo;
+  h += b.name ? `<h2>Banc ${esc(b.name)}</h2>` : `<h2>Banc sans nom</h2>`;
+  h += `<p class="meta">${[b.where, b.matricule && "matricule " + b.matricule, `${vis.length} passage${vis.length > 1 ? "s" : ""}`, `${mems.length} souvenir${mems.length > 1 ? "s" : ""}`].filter(Boolean).map(esc).join(" · ")}</p>`;
+  if (b.name) h += `<p class="meta">Baptisé ${who ? `par <b>${esc(who)}</b> ` : ""}le ${esc(fmt(b.named_at))}${who && S.me && b.named_by !== S.me ? ` · <button class="rep" type="button" id="dmBaptiser">Lui écrire</button>` : ""}${S.sb && b.named_by !== S.me ? ` <button class="rep" type="button" data-rep="${esc(b.id)}" data-kind="bench">Signaler le nom</button>` : ""}</p>`;
   if (b.photo_url && /^https:\/\//.test(b.photo_url)) h += `<img class="phprev" src="${esc(b.photo_url)}" alt="Photo du banc">`;
   if (b.inscription) h += `<p class="meta">Plaque : « ${esc(b.inscription)} »</p>`;
-  h += `<p class="meta">${vis.length} passage${vis.length > 1 ? "s" : ""} · ${mems.length} souvenir${mems.length > 1 ? "s" : ""}</p>`;
   h += `<div id="dist" class="dist"></div>`;
-  if (!b.name) {
-    h += `<h3>Baptiser ce banc</h3><p class="meta" style="margin:0">Le premier sur place lui donne un nom. Il est définitif.</p>
+  if (!S.sb) h += `<p class="note">L'enregistrement n'est pas encore disponible : tu peux explorer, mais pas écrire.</p>`;
+  else if (!S.me) h += `<div class="row"><button type="button" id="accBtn">Crée ton compte pour baptiser et écrire</button></div>`;
+  // 2. actions sur place : j'étais là, et baptiser si le banc n'a pas de nom
+  h += `<div class="row acts"><button type="button" class="ghost" id="visitBtn" ${near && can && !iWas ? "" : "disabled"}>${iWas ? "✓ Tu es passé ici" : "J'étais là"}</button>${!b.name ? `<button type="button" id="nameOpen" ${near && can ? "" : "disabled"}>Baptiser ce banc</button>` : ""}</div>`;
+  if (!b.name) h += `<div class="namebox" id="nameBox" hidden><h3>Donne-lui un nom</h3><p class="meta" style="margin:0">Le premier sur place lui donne un nom. Il est définitif.</p>
       <label class="f" for="nm">Nom du banc</label><input type="text" id="nm" maxlength="40" placeholder="Par exemple : Amandine, Mamie Jeanne…">
       <label class="f" for="mt">Numéro ou matricule (s'il y en a un)</label><input type="text" id="mt" maxlength="20">
-      <div class="row"><button type="button" id="nameBtn" ${near && can ? "" : "disabled"}>Baptiser</button></div><p class="err" id="nmErr"></p>`;
-  } else {
-    const who = S.profiles?.[b.named_by]?.pseudo;
-    h += `<span class="plaque">Banc ${esc(b.name)}</span><p class="meta">${who ? `Baptisé par ${esc(who)}` : ""}${who && S.me && b.named_by !== S.me ? ` · <button class="rep" type="button" id="dmBaptiser">Lui écrire</button>` : ""}${S.sb && b.named_by !== S.me ? ` <button class="rep" type="button" data-rep="${esc(b.id)}" data-kind="bench">Signaler le nom</button>` : ""}</p>`;
-  }
-  h += `<div class="row"><button type="button" class="ghost" id="visitBtn" ${near && can && !iWas ? "" : "disabled"}>${iWas ? "Tu es déjà passé ici" : "J'étais là"}</button></div>`;
+      <div class="row"><button type="button" id="nameBtn">Baptiser</button><button type="button" class="ghost" id="nameNo">Annuler</button></div><p class="err" id="nmErr"></p></div>`;
+  // 3. souvenirs à lire
   h += `<h3>Souvenirs</h3>`;
   if (!mems.length) h += `<p class="meta">Aucun souvenir pour l'instant. Sois le premier.</p>`;
   else if (!read) h += `<div class="locked">${mems.length} souvenir${mems.length > 1 ? "s" : ""} t'attend${mems.length > 1 ? "ent" : ""} ici. Approche-toi du banc pour les lire.</div>`;
   else h += mems.map(m => `<div class="mem"><p>${esc(m.body)}</p><span>${esc(m.sign || "Anonyme")} · ${esc(fmt(m.created_at))}</span>${m.shown_author && S.me && m.shown_author !== S.me ? ` <button class="rep" type="button" data-dm="${esc(m.shown_author)}">Écrire</button>` : ""} <button class="rep" type="button" data-rep="${esc(m.id)}" data-kind="memory">Signaler</button></div>`).join("");
-  h += `<h3>Laisser un souvenir</h3><textarea id="mx" maxlength="300" placeholder="Ici, Sebastien et Amandine se sont embrassés pour la première fois…"></textarea><div class="count" id="mc">0 / 300</div>
-    <label class="f" for="sg">Signature</label><input type="text" id="sg" maxlength="30" placeholder="Pseudo, prénom, ou vide pour anonyme">
+  // 4. laisser un souvenir
+  h += `<h3>Laisser un souvenir</h3><textarea id="mx" maxlength="300" placeholder="Ici, Sebastien et Amandine se sont embrassés pour la première fois…" ${near && can ? "" : "disabled"}></textarea><div class="count" id="mc">0 / 300</div>
+    <label class="f" for="sg">Signature</label><input type="text" id="sg" maxlength="30" placeholder="Pseudo, prénom, ou vide pour anonyme" ${near && can ? "" : "disabled"}>
     <div class="row"><button type="button" id="memBtn" ${near && can ? "" : "disabled"}>Déposer le souvenir</button></div><p class="err" id="mErr"></p>`;
-  if (!S.sb) h += `<p class="note">L'enregistrement n'est pas encore disponible : tu peux explorer, mais pas écrire.</p>`;
-  else if (!S.me) h += `<div class="row"><button type="button" id="accBtn">Crée ton compte pour baptiser et écrire</button></div>`;
   h += `<p class="note">Pas d'insultes, pas de numéros ni d'adresses, prénoms seulement. <button class="rep" type="button" id="charterLink">Lire la charte</button></p>`;
   $("sheet").innerHTML = h;
   $("xBtn").onclick = closeSheet;
@@ -310,6 +310,8 @@ function render() {
   if (S.pseudo && $("sg")) $("sg").value = S.pseudo;
   $("mx").oninput = e => $("mc").textContent = e.target.value.length + " / 300";
   if ($("nameBtn")) $("nameBtn").onclick = () => baptise(b);
+  if ($("nameOpen")) $("nameOpen").onclick = () => { $("nameBox").hidden = false; $("nameOpen").hidden = true; $("nm").focus(); };
+  if ($("nameNo")) $("nameNo").onclick = () => { $("nameBox").hidden = true; $("nameOpen").hidden = false; };
   $("visitBtn").onclick = () => visit(b);
   $("memBtn").onclick = () => addMem(b);
   $("sheet").querySelectorAll("[data-rep]").forEach(x => x.onclick = () => report(x.dataset.kind, x.dataset.rep, x));
