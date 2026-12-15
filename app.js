@@ -66,9 +66,29 @@ function benches() {
   for (const r of Object.values(S.rows)) if (r.custom) list.push({ ...r, where: "ajouté par un visiteur" });
   return list;
 }
-function draw() {
+function geo() {
+  return { type: "FeatureCollection", features: benches().map(b => ({ type: "Feature", properties: { id: b.id, named: b.name ? 1 : 0, name: b.name || "" }, geometry: { type: "Point", coordinates: [b.lng, b.lat] } })) };
+}
+function addBenchLayer() {
+  if (map.getSource("benches")) return;
+  map.addSource("benches", { type: "geojson", data: geo() });
+  map.addLayer({ id: "bench-dots", type: "circle", source: "benches", maxzoom: 16, paint: {
+    "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 15.9, 7],
+    "circle-color": ["case", ["==", ["get", "named"], 1], "#FFC629", "#ffffff"],
+    "circle-stroke-color": "#1F5132", "circle-stroke-width": 2 } });
+  map.on("click", "bench-dots", e => { const f = e.features[0]; map.flyTo({ center: f.geometry.coordinates, zoom: 17.5 }); });
+  map.on("mouseenter", "bench-dots", () => map.getCanvas().style.cursor = "pointer");
+  map.on("mouseleave", "bench-dots", () => map.getCanvas().style.cursor = "");
+}
+map.on("style.load", addBenchLayer);
+map.on("moveend", () => drawMarkers());
+function drawMarkers() {
   markers.forEach(m => m.remove()); markers = [];
+  if (map.getZoom() < 16) return;
+  const bb = map.getBounds();
   for (const b of benches()) {
+    if (!bb.contains([b.lng, b.lat])) continue;
+    if (markers.length >= 250) break;
     const named = !!b.name;
     const el = document.createElement("button");
     el.type = "button"; el.className = "pinwrap";
@@ -77,12 +97,30 @@ function draw() {
     el.addEventListener("click", e => { e.stopPropagation(); open(b.id); });
     markers.push(new maplibregl.Marker({ element: el }).setLngLat([b.lng, b.lat]).addTo(map));
   }
+}
+function draw() {
+  try { map.getSource("benches")?.setData(geo()); } catch (e) {}
+  drawMarkers();
   const all = benches(), n = all.filter(b => b.name).length, mm = S.mems.length;
   $("stats").textContent = (osmPending ? "Recherche des bancs… · " : "") + `${all.length} bancs · ${n} baptisé${n > 1 ? "s" : ""} · ${mm} souvenir${mm > 1 ? "s" : ""}`;
 }
 
-// ---------- bancs OpenStreetMap (chargés depuis le téléphone, gardés 1 jour) ----------
 const OSM_SEEN = new Set();
+// bancs enregistrés dans le site (mis à jour chaque semaine par une GitHub Action)
+const STATIC_BOX = [50.8050, 4.3400, 50.8350, 4.3900];
+const inStatic = (lat, lng) => lat >= STATIC_BOX[0] && lat <= STATIC_BOX[2] && lng >= STATIC_BOX[1] && lng <= STATIC_BOX[3];
+const MAT = { wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre", plastic: "en plastique" };
+const whereOf = t => [t.backrest === "no" ? "sans dossier" : "", MAT[t.material] || ""].filter(Boolean).join(", ") || "banc public";
+async function loadStatic() {
+  try {
+    const r = await fetch("data/benches.json?v=" + Math.floor(Date.now() / 36e5));
+    const list = (await r.json()).map(b => ({ id: b.id, lat: b.lat, lng: b.lng, where: whereOf(b), inscription: b.inscription || "" }));
+    for (const b of list) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push(b); }
+    draw();
+  } catch (e) { toast("Les bancs n'ont pas pu être chargés. Vérifie ta connexion puis recharge la page."); }
+}
+
+// ---------- bancs OpenStreetMap (chargés depuis le téléphone, gardés 1 jour) ----------
 let osmQueue = Promise.resolve(), osmPending = 0;
 function setStatus() { draw(); }
 async function loadOsm(bbox) {
@@ -101,9 +139,7 @@ async function loadOsm(bbox) {
       clearTimeout(t);
       if (!r.ok) continue;
       const j = await r.json();
-      const list = j.elements.map(e => ({ id: "osm-" + e.id, lat: e.lat, lng: e.lon,
-        where: [e.tags?.backrest === "no" ? "sans dossier" : "", e.tags?.material ? ({ wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre" })[e.tags.material] || "" : ""].filter(Boolean).join(", ") || "banc public",
-        inscription: e.tags?.inscription || "" }));
+      const list = j.elements.map(e => ({ id: "osm-" + e.id, lat: e.lat, lng: e.lon, where: whereOf(e.tags || {}), inscription: e.tags?.inscription || "" }));
       try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch (e) {}
       return merge(list);
     } catch (e) {}
@@ -169,7 +205,7 @@ function startGps() {
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
-    if (!aroundMeDone && dist(S.pos, C.PARK.center) > 800) { aroundMeDone = true; loadAround(S.pos[0], S.pos[1]); }
+    if (!aroundMeDone && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone = true; loadAround(S.pos[0], S.pos[1]); }
     if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
     if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
     else meMarker.setLngLat([S.pos[1], S.pos[0]]);
@@ -379,5 +415,5 @@ $("searchForm").addEventListener("submit", async e => { e.preventDefault(); cons
 $("q").addEventListener("focus", () => { if (S.sel) closeSheet(); if (sItems.length && $("q").value.trim().length >= 3) $("results").hidden = false; });
 map.on("click", () => { $("results").hidden = true; });
 
-loadOsm().then(() => loadOsm(C.PARK.area)); initDb(); startGps();
+loadStatic(); initDb(); startGps();
 })();
