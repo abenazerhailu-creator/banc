@@ -44,7 +44,13 @@ function carousel() {
   document.addEventListener("keydown", function k(e) { if ($("onb").hidden || !$("slides")) return document.removeEventListener("keydown", k); if (e.key === "ArrowRight") go(Math.min(idx() + 1, SLIDES.length - 1)); if (e.key === "ArrowLeft") go(Math.max(idx() - 1, 0)); });
   upd();
 }
-function finishSlides() { store.set("banc-onb", "1"); account(); }
+let startUser = null;
+async function finishSlides() {
+  store.set("banc-onb", "1");
+  if (!startUser && sb) { try { startUser = (await sb.auth.getSession()).data.session?.user || null; } catch (e) {} }
+  if (startUser && sb) return afterLogin(startUser); // déjà connecté : pseudo si besoin, sinon la carte
+  account();
+}
 
 function account() {
   if (!sb) {
@@ -110,9 +116,8 @@ async function afterLogin(user) {
 
 // start({ sb, user, onDone }) : décide quoi montrer à l'ouverture
 async function start(o) {
-  sb = o.sb; done = o.onDone;
-  if (o.user) { if (sb) { const p = await sb.from("profiles").select("pseudo").eq("id", o.user.id).maybeSingle(); if (!p.data?.pseudo) return afterLogin(o.user); } return; }
-  return carousel(); // à chaque ouverture tant qu'on n'est pas connecté
+  sb = o.sb; done = o.onDone; startUser = o.user || null;
+  return carousel(); // l'introduction s'affiche toujours en premier, à chaque ouverture
 }
 return { start, account, carousel };
 })();
