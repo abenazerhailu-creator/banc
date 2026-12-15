@@ -103,7 +103,7 @@ async function afterLogin(user) {
     if (window.BANC?.bad(pseudo)) return $("psErr").textContent = "Ce pseudo ne passe pas la modération (pas d'insulte, de lien, d'e-mail ni de numéro).";
     $("psOk").disabled = true;
     const r = await sb.from("profiles").upsert({ id: user.id, pseudo });
-    if (r.error) { $("psErr").textContent = r.error.code === "23505" ? "Ce pseudo est déjà pris." : "Enregistrement impossible."; $("psOk").disabled = false; return; }
+    if (r.error) { $("psErr").textContent = r.error.code === "23505" ? "Ce pseudo est déjà pris." : `Enregistrement impossible (${r.error.code || r.error.message || "erreur"}).`; $("psOk").disabled = false; return; }
     close();
   };
 }
