@@ -107,7 +107,7 @@ function draw() {
 
 const OSM_SEEN = new Set();
 // bancs enregistrés dans le site (mis à jour chaque semaine par une GitHub Action)
-const STATIC_BOX = [50.8050, 4.3400, 50.8350, 4.3900];
+let STATIC_BOX = [0, 0, 0, 0]; // calculé d'après les bancs enregistrés
 const inStatic = (lat, lng) => lat >= STATIC_BOX[0] && lat <= STATIC_BOX[2] && lng >= STATIC_BOX[1] && lng <= STATIC_BOX[3];
 const MAT = { wood: "en bois", metal: "en métal", concrete: "en béton", stone: "en pierre", plastic: "en plastique" };
 const whereOf = t => [t.backrest === "no" ? "sans dossier" : "", MAT[t.material] || ""].filter(Boolean).join(", ") || "banc public";
@@ -116,6 +116,7 @@ async function loadStatic() {
     const r = await fetch("data/benches.json?v=" + Math.floor(Date.now() / 36e5));
     const list = (await r.json()).map(b => ({ id: b.id, lat: b.lat, lng: b.lng, where: whereOf(b), inscription: b.inscription || "" }));
     for (const b of list) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push(b); }
+    if (list.length) STATIC_BOX = [Math.min(...list.map(b => b.lat)), Math.min(...list.map(b => b.lng)), Math.max(...list.map(b => b.lat)), Math.max(...list.map(b => b.lng))];
     draw();
   } catch (e) { toast("Les bancs n'ont pas pu être chargés. Vérifie ta connexion puis recharge la page."); }
 }

@@ -19,13 +19,15 @@ jobs:
       - name: Télécharger les bancs autour du parc Tenbosch
         run: |
           set -e
-          Q='[out:json][timeout:60];node["amenity"="bench"](50.8050,4.3400,50.8350,4.3900);out;'
+          # Zone autour du parc Tenbosch + toute la commune d'Uccle (limite administrative)
+          Q='[out:json][timeout:120];area["boundary"="administrative"]["admin_level"="8"]["name:fr"="Uccle"]->.uccle;(node["amenity"="bench"](50.8050,4.3400,50.8350,4.3900);node["amenity"="bench"](area.uccle););out;'
           for host in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter; do
-            if curl -sf -m 90 -A "BANC-bench-map (github.com/${GITHUB_REPOSITORY})" --data-urlencode "data=$Q" "$host" -o raw.json && jq -e '.elements' raw.json >/dev/null; then break; fi
+            if curl -sf -m 180 -A "BANC-bench-map (github.com/${GITHUB_REPOSITORY})" --data-urlencode "data=$Q" "$host" -o raw.json && jq -e '.elements' raw.json >/dev/null; then break; fi
           done
-          jq -c '[.elements[] | {id: ("osm-" + (.id|tostring)), lat, lng: .lon, backrest: .tags.backrest, material: .tags.material, inscription: .tags.inscription}]' raw.json > data/benches.json
+          jq -c '[.elements | unique_by(.id)[] | {id: ("osm-" + (.id|tostring)), lat, lng: .lon, backrest: .tags.backrest, material: .tags.material, inscription: .tags.inscription}]' raw.json > data/benches.json
           rm raw.json
-          echo "Bancs : $(jq length data/benches.json)"
+          N=$(jq length data/benches.json); echo "Bancs : $N"
+          if [ "$N" -lt 100 ]; then echo "Trop peu de bancs, on garde l'ancien fichier"; git checkout data/benches.json; exit 1; fi
       - name: Enregistrer
         run: |
           git config user.name "github-actions[bot]"
