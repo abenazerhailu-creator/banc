@@ -201,3 +201,11 @@ main:has(.sheet.open) .herebtn{display:none!important}
 .namebox{margin-top:14px;padding:14px;border-radius:16px;background:var(--bg);border:2px solid var(--y)}
 .namebox h3{margin-top:0}
 textarea:disabled,input:disabled{opacity:.55}
+.crop{position:fixed;inset:0;z-index:3000;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;padding-top:max(20px,env(safe-area-inset-top))}
+.crop-t{font:800 20px Archivo,sans-serif;margin:0}
+.crop-h{font-size:13px;opacity:.75;margin:0;text-align:center}
+.crop-box{position:relative;overflow:hidden;touch-action:none;cursor:grab;background:#111}
+.crop-box img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-select:none;max-width:none;pointer-events:none}
+.crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.9);pointer-events:none}
+.crop-z{width:min(340px,100%);accent-color:var(--y)}
+.crop .row{gap:12px}

@@ -137,7 +137,9 @@ async function profile() {
   $("avIn").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const blob = await square(f), path = `${S.me}/avatar.jpg`;
+      e.target.value = "";
+      const blob = await cropAvatar(f); if (!blob) return;
+      const path = `${S.me}/avatar.jpg`;
       const up = await S.sb.storage.from("avatars").upload(path, blob, { contentType: "image/jpeg", upsert: true });
       if (up.error) throw up.error;
       const url = S.sb.storage.from("avatars").getPublicUrl(path).data.publicUrl + "?t=" + Date.now();
@@ -159,6 +161,51 @@ async function profile() {
     if (b.error) return $("pErr").textContent = "Prénom et nom non enregistrés.";
     await B().loadMe(); await B().refresh(); dots(); B().toast("Profil enregistré.");
   };
+}
+// ---------- cadrage de la photo de profil dans un rond (glisser, pincer, curseur) ----------
+function cropAvatar(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onerror = rej;
+    img.onload = () => {
+      const W = Math.min(innerWidth - 40, 340), iw = img.naturalWidth, ih = img.naturalHeight;
+      const min = W / Math.min(iw, ih), max = min * 4;
+      let k = min, x = (W - iw * k) / 2, y = (W - ih * k) / 2;
+      const o = document.createElement("div"); o.className = "crop";
+      o.innerHTML = `<p class="crop-t">Place ta photo dans le rond</p>
+        <div class="crop-box" style="width:${W}px;height:${W}px"><img alt="" draggable="false"><div class="crop-ring"></div></div>
+        <input type="range" class="crop-z" min="0" max="1000" value="0" aria-label="Zoom">
+        <p class="crop-h">Glisse pour déplacer, pince ou utilise le curseur pour zoomer.</p>
+        <div class="row"><button type="button" class="ghost light" data-a="no">Annuler</button><button type="button" data-a="ok">Valider</button></div>`;
+      document.body.appendChild(o);
+      const im = o.querySelector("img"), box = o.querySelector(".crop-box"), z = o.querySelector(".crop-z");
+      im.src = img.src;
+      const clamp = () => { x = Math.min(0, Math.max(W - iw * k, x)); y = Math.min(0, Math.max(W - ih * k, y)); };
+      const draw = () => { clamp(); im.style.transform = `translate(${x}px,${y}px) scale(${k})`; z.value = Math.round((k - min) / (max - min) * 1000); };
+      const zoomTo = (nk, cx = W / 2, cy = W / 2) => { nk = Math.min(max, Math.max(min, nk)); x = cx - (cx - x) * nk / k; y = cy - (cy - y) * nk / k; k = nk; draw(); };
+      const pts = new Map(); let last = null;
+      box.onpointerdown = e => { box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); last = null; };
+      box.onpointermove = e => {
+        if (!pts.has(e.pointerId)) return;
+        const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 1) { x += e.clientX - prev[0]; y += e.clientY - prev[1]; draw(); return; }
+        const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), r = box.getBoundingClientRect();
+        if (last) zoomTo(k * dd / last, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+        last = dd;
+      };
+      box.onpointerup = box.onpointercancel = e => { pts.delete(e.pointerId); last = null; };
+      box.onwheel = e => { e.preventDefault(); const r = box.getBoundingClientRect(); zoomTo(k * (e.deltaY < 0 ? 1.08 : 1 / 1.08), e.clientX - r.left, e.clientY - r.top); };
+      z.oninput = () => zoomTo(min + (max - min) * z.value / 1000);
+      draw();
+      o.querySelector('[data-a="no"]').onclick = () => { o.remove(); res(null); };
+      o.querySelector('[data-a="ok"]').onclick = () => {
+        const cv = document.createElement("canvas"); cv.width = cv.height = 400;
+        cv.getContext("2d").drawImage(img, -x / k, -y / k, W / k, W / k, 0, 0, 400, 400);
+        o.remove(); cv.toBlob(b => b ? res(b) : rej(), "image/jpeg", .88);
+      };
+    };
+    img.src = URL.createObjectURL(file);
+  });
 }
 function square(file) { // photo carrée 400 px
   return new Promise((res, rej) => {
