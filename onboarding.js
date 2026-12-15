@@ -6,7 +6,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { 
 
 const BENCH = (fill = "#FFC629") => `<g fill="${fill}"><rect x="40" y="70" width="160" height="16" rx="5"/><rect x="40" y="95" width="160" height="16" rx="5"/><rect x="30" y="120" width="180" height="18" rx="5"/><rect x="48" y="138" width="14" height="44" rx="4"/><rect x="178" y="138" width="14" height="44" rx="4"/></g>`;
 const SLIDES = [
-  { t: "Chaque banc a une histoire", p: "Un premier rendez-vous, une pause entre deux cours, des heures à refaire le monde. BANC répertorie les bancs de ta ville pour garder ces moments.",
+  { t: "Chaque banc a une histoire", lines: ["Un premier rendez-vous", "Une pause entre deux cours", "Des heures à refaire le monde"], end: "BANC est le répertoire des bancs de ta ville !",
     a: `<svg viewBox="0 0 240 200"><circle cx="190" cy="40" r="22" fill="#FFC629" opacity=".9"/>${BENCH()}<path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>` },
   { t: "Donne-lui un nom", p: "Le premier qui trouve un banc sans nom le baptise, comme on donne un nom à une rue. Ton nom, celui de ta grand-mère, d'un ami. Pour toujours.",
     a: `<svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<rect x="40" y="20" width="160" height="42" rx="8" fill="#FFC629"/><text x="120" y="47" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="16" fill="#1F5132">Banc Amandine</text><path d="M120 62v8" stroke="#FFC629" stroke-width="4"/></svg>` },
@@ -22,7 +22,7 @@ function close() { const o = $("onb"); o.hidden = true; o.innerHTML = ""; docume
 
 function carousel() {
   show(`<div class="onb-skip"><button type="button" class="ghost light" id="onbSkip">Passer</button></div>
-    <div class="slides" id="slides">${SLIDES.map((s, i) => `<section class="slide" aria-label="${i + 1} sur ${SLIDES.length}"><div class="art">${s.a}</div><h2>${esc(s.t)}</h2><p>${esc(s.p)}</p></section>`).join("")}</div>
+    <div class="slides" id="slides">${SLIDES.map((s, i) => `<section class="slide" aria-label="${i + 1} sur ${SLIDES.length}"><div class="art">${s.a}</div><h2>${esc(s.t)}</h2>${s.lines ? `<ul class="story">${s.lines.map((l, k) => `<li style="--d:${0.6 + k * 0.9}s">${esc(l)}</li>`).join("")}</ul><p class="story-end" style="--d:${0.6 + s.lines.length * 0.9 + 0.3}s">${esc(s.end)}</p>` : `<p>${esc(s.p)}</p>`}</section>`).join("")}</div>
     <div class="onb-foot"><div class="dots">${SLIDES.map((_, i) => `<i data-i="${i}"></i>`).join("")}</div><button type="button" id="onbNext">Suivant</button></div>`);
   const sl = $("slides"), dots = [...document.querySelectorAll(".dots i")];
   const idx = () => Math.round(sl.scrollLeft / sl.clientWidth);
