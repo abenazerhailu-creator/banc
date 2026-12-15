@@ -12,7 +12,7 @@ const SLIDES = [
     a: `<svg viewBox="0 0 240 200"><g fill="#2f7a4b"><rect x="28" y="44" width="184" height="46" rx="8"/><rect x="30" y="120" width="180" height="18" rx="5"/><rect x="48" y="138" width="14" height="44" rx="4"/><rect x="178" y="138" width="14" height="44" rx="4"/><rect x="58" y="90" width="10" height="30"/><rect x="172" y="90" width="10" height="30"/></g><text id="typeName" x="120" y="78" text-anchor="middle" font-family="Caveat, 'Bradley Hand', cursive" font-weight="700" font-size="34" fill="#FFC629"></text><path d="M0 182h240" stroke="#9fd39a" stroke-width="6"/></svg>`, type: "Banc Amandine" },
   { t: "Laisse un souvenir", p: "« Ici, Sebastien et Amandine se sont embrassés pour la première fois. » Écris ce que tu as vécu sur ce banc, ou marque simplement que tu es passé par là.",
     a: `<svg viewBox="0 0 240 200">${BENCH("#2f7a4b")}<path d="M70 10h120a14 14 0 0 1 14 14v34a14 14 0 0 1-14 14h-70l-22 16v-16h-28a14 14 0 0 1-14-14V24a14 14 0 0 1 14-14z" fill="#fff"/><path d="M78 32h104M78 48h70" stroke="#1F5132" stroke-width="6" stroke-linecap="round"/></svg>` },
-  { t: "Assieds-toi et lis", p: "Les souvenirs ne se lisent qu'à côté du banc. Au lieu de regarder le ciel, découvre ce que d'autres ont vécu à l'endroit exact où tu es assis.",
+  { t: "Assieds-toi et lis", p: "Les souvenirs ne se lisent qu'à côté du banc. Découvre ce que d'autres ont vécu à l'endroit exact où tu es assis.", hint: "Peut-être quelqu'un que tu connais.",
     a: `<svg viewBox="0 0 240 200">${BENCH()}<circle cx="120" cy="46" r="30" fill="#0a84ff" opacity=".25"/><circle cx="120" cy="46" r="12" fill="#0a84ff" stroke="#fff" stroke-width="4"/></svg>` }
 ];
 
@@ -22,7 +22,7 @@ function close() { const o = $("onb"); o.hidden = true; o.innerHTML = ""; docume
 
 function carousel() {
   show(`<div class="onb-skip"><button type="button" class="ghost light" id="onbSkip">Passer</button></div>
-    <div class="slides" id="slides">${SLIDES.map((s, i) => `<section class="slide" aria-label="${i + 1} sur ${SLIDES.length}"><div class="art">${s.a}</div><h2>${esc(s.t)}</h2>${s.lines ? `<ul class="story">${s.lines.map((l, k) => `<li style="--d:${0.6 + k * 0.9}s">${esc(l)}</li>`).join("")}</ul><p class="story-end" style="--d:${0.6 + s.lines.length * 0.9 + 0.3}s">${esc(s.end)}</p>` : `<p>${esc(s.p)}</p>`}</section>`).join("")}</div>
+    <div class="slides" id="slides">${SLIDES.map((s, i) => `<section class="slide" aria-label="${i + 1} sur ${SLIDES.length}"><div class="art">${s.a}</div><h2>${esc(s.t)}</h2>${s.lines ? `<ul class="story">${s.lines.map((l, k) => `<li style="--d:${0.6 + k * 0.9}s">${esc(l)}</li>`).join("")}</ul><p class="story-end" style="--d:${0.6 + s.lines.length * 0.9 + 0.3}s">${esc(s.end)}</p>` : `<p>${esc(s.p)}</p>`}${s.hint ? `<p class="hint">${esc(s.hint)}</p>` : ""}</section>`).join("")}</div>
     <div class="onb-foot"><div class="dots">${SLIDES.map((_, i) => `<i data-i="${i}"></i>`).join("")}</div><button type="button" id="onbNext">Suivant</button></div>`);
   const sl = $("slides"), dots = [...document.querySelectorAll(".dots i")];
   const idx = () => Math.round(sl.scrollLeft / sl.clientWidth);

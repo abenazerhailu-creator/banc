@@ -108,3 +108,4 @@ button.light{color:#fff;border-color:rgba(255,255,255,.6)}
 .story-end{font-size:19px!important;font-weight:800;color:var(--y)!important;opacity:0;animation:rise .7s ease-out forwards;animation-delay:var(--d)}
 @keyframes rise{to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.story li,.story-end{animation:none;opacity:1;transform:none}}
+.slide p.hint{margin-top:14px;font-size:17px;font-style:italic;color:var(--y);opacity:.9}
