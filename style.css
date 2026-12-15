@@ -77,6 +77,7 @@ body.picking .herebtn{display:none}
 body.picking .search{display:none}
 
 /* accueil */
+.onb[hidden],[hidden]{display:none!important}
 .onb{position:fixed;inset:0;z-index:2000;background:var(--g);color:#fff;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 body.onb-open header,body.onb-open main{visibility:hidden}
 .onb-skip{display:flex;justify-content:flex-end;padding:10px 14px}
