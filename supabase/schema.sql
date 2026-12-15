@@ -116,3 +116,60 @@ drop policy if exists "own profile insert" on public.profiles;
 create policy "own profile insert" on public.profiles for insert to authenticated with check (id = auth.uid());
 drop policy if exists "own profile update" on public.profiles;
 create policy "own profile update" on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- Profils : photo ; prénom et nom dans une table privée (visible seulement par soi)
+alter table public.profiles add column if not exists avatar_url text;
+create table if not exists public.profile_private (
+  id          uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  first_name  text check (first_name is null or char_length(first_name) <= 40),
+  last_name   text check (last_name is null or char_length(last_name) <= 40)
+);
+alter table public.profile_private enable row level security;
+drop policy if exists "own private" on public.profile_private;
+create policy "own private" on public.profile_private for all to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('avatars', 'avatars', true, 1048576, array['image/jpeg'])
+  on conflict (id) do nothing;
+drop policy if exists "own avatar write" on storage.objects;
+create policy "own avatar write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "own avatar update" on storage.objects;
+create policy "own avatar update" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Souvenirs : l'auteur n'est visible que si le souvenir est signé (sinon anonyme pour de vrai)
+alter table public.memories add column if not exists shown_author uuid;
+create or replace function public.memories_shown_author() returns trigger language plpgsql as $$
+begin new.shown_author := case when new.sign is null or new.sign = '' then null else new.author end; return new; end $$;
+drop trigger if exists memories_shown_author on public.memories;
+create trigger memories_shown_author before insert or update on public.memories for each row execute function public.memories_shown_author();
+revoke select on public.memories from anon, authenticated;
+grant select (id, bench_id, body, sign, shown_author, hidden, created_at) on public.memories to anon, authenticated;
+
+-- Messagerie privée entre utilisateurs
+create table if not exists public.messages (
+  id          uuid primary key default gen_random_uuid(),
+  sender      uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  recipient   uuid not null references auth.users(id) on delete cascade,
+  body        text not null check (char_length(body) between 1 and 1000),
+  bench_id    text,
+  read_at     timestamptz,
+  created_at  timestamptz not null default now(),
+  check (sender <> recipient)
+);
+create index if not exists messages_pair on public.messages (least(sender, recipient), greatest(sender, recipient), created_at);
+alter table public.messages enable row level security;
+drop policy if exists "read own messages" on public.messages;
+create policy "read own messages" on public.messages for select to authenticated using (auth.uid() in (sender, recipient));
+drop policy if exists "send message" on public.messages;
+create policy "send message" on public.messages for insert to authenticated with check (sender = auth.uid() and read_at is null);
+drop policy if exists "mark read" on public.messages;
+create policy "mark read" on public.messages for update to authenticated using (recipient = auth.uid()) with check (recipient = auth.uid());
+
+-- Ses propres souvenirs (y compris anonymes), pour la page profil
+create or replace function public.my_memories() returns table (id uuid, bench_id text, body text, created_at timestamptz)
+language sql security definer set search_path = public stable as $$
+  select id, bench_id, body, created_at from memories where author = auth.uid() order by created_at desc
+$$;
+grant execute on function public.my_memories() to authenticated;

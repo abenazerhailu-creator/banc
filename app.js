@@ -189,12 +189,14 @@ async function refresh() {
   if (!S.sb) return;
   const [b, m, v] = await Promise.all([
     S.sb.from("benches").select("*"),
-    S.sb.from("memories").select("id,bench_id,body,sign,created_at").order("created_at"),
+    S.sb.from("memories").select("id,bench_id,body,sign,shown_author,created_at").order("created_at"),
     S.sb.from("visits").select("bench_id,visitor")
   ]);
   if (!b.error) { S.rows = {}; for (const r of b.data) S.rows[r.id] = r; }
   if (!m.error) S.mems = m.data;
   if (!v.error) S.visits = v.data;
+  const pr = await S.sb.from("profiles").select("id,pseudo,avatar_url");
+  if (!pr.error) { S.profiles = {}; for (const p of pr.data) S.profiles[p.id] = p; }
   draw();
   const a = document.activeElement;
   if (S.sel && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT"))) render();
@@ -218,37 +220,9 @@ function startGps() {
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
 $("locBtn").onclick = () => S.pos ? map.flyTo({ center: [S.pos[1], S.pos[0]], zoom: 18 }) : toast("Position pas encore trouvée. Autorise la localisation pour ce site.");
-// pastilles rouges : position pas trouvée / pas de compte
-function updateDots() {
-  $("locDot").classList.toggle("on", !S.pos && !DEMO);
-  $("meDot").classList.toggle("on", !!S.sb && !S.me);
-  const av = $("avatar");
-  if (S.pseudo) { av.textContent = S.pseudo.slice(0, 1).toUpperCase(); av.classList.add("on"); }
-}
-setInterval(updateDots, 1500);
-// recherche : la loupe ouvre la barre en haut
 $("searchBtn").onclick = () => {
   const on = document.body.classList.toggle("searching");
   if (on) { closeSheet(); $("q").focus(); } else { $("results").hidden = true; $("q").blur(); }
-};
-// profil
-$("meBtn").onclick = async () => {
-  if (S.adding) return;
-  if (!S.sb) return toast("Les comptes arrivent très bientôt.");
-  if (!S.me) return window.BANC_ONB.account();
-  const mine = Object.values(S.rows).filter(b => b.named_by === S.me);
-  const added = Object.values(S.rows).filter(b => b.added_by === S.me).length;
-  const visits = S.visits.filter(v => v.visitor === S.me).length;
-  S.sel = null;
-  $("sheet").innerHTML = `<div class="grip"></div><button class="close" type="button" id="xBtn" aria-label="Fermer">×</button>
-    <h2>${esc(S.pseudo || "Mon profil")}</h2>
-    <p class="meta">${mine.length} banc${mine.length > 1 ? "s" : ""} baptisé${mine.length > 1 ? "s" : ""} · ${added} ajouté${added > 1 ? "s" : ""} · ${visits} passage${visits > 1 ? "s" : ""}</p>
-    ${mine.length ? `<h3>Mes bancs</h3>` + mine.map(b => `<p><button type="button" class="ghost" data-go="${esc(b.id)}">Banc ${esc(b.name)}</button></p>`).join("") : `<p class="meta">Tu n'as pas encore baptisé de banc.</p>`}
-    <div class="row"><button type="button" class="ghost" id="outBtn">Me déconnecter</button></div>`;
-  $("sheet").classList.add("open");
-  $("xBtn").onclick = closeSheet;
-  $("sheet").querySelectorAll("[data-go]").forEach(x => x.onclick = () => { const b = S.rows[x.dataset.go]; map.flyTo({ center: [b.lng, b.lat], zoom: 18 }); open(b.id); });
-  $("outBtn").onclick = async () => { await S.sb.auth.signOut(); S.me = null; S.pseudo = ""; $("avatar").classList.remove("on"); closeSheet(); toast("Tu es déconnecté."); location.reload(); };
 };
 function distTo(b) { if (DEMO) return 0; return S.pos ? dist(S.pos, [b.lat, b.lng]) : Infinity; }
 
@@ -283,12 +257,15 @@ function render() {
       <label class="f" for="nm">Nom du banc</label><input type="text" id="nm" maxlength="40" placeholder="Par exemple : Amandine, Mamie Jeanne…">
       <label class="f" for="mt">Numéro ou matricule (s'il y en a un)</label><input type="text" id="mt" maxlength="20">
       <div class="row"><button type="button" id="nameBtn" ${near && can ? "" : "disabled"}>Baptiser</button></div><p class="err" id="nmErr"></p>`;
-  } else h += `<span class="plaque">Banc ${esc(b.name)}</span>`;
+  } else {
+    const who = S.profiles?.[b.named_by]?.pseudo;
+    h += `<span class="plaque">Banc ${esc(b.name)}</span>` + (who ? `<p class="meta">Baptisé par ${esc(who)}${S.me && b.named_by !== S.me ? ` · <button class="rep" type="button" id="dmBaptiser">Lui écrire</button>` : ""}</p>` : "");
+  }
   h += `<div class="row"><button type="button" class="ghost" id="visitBtn" ${near && can && !iWas ? "" : "disabled"}>${iWas ? "Tu es déjà passé ici" : "J'étais là"}</button></div>`;
   h += `<h3>Souvenirs</h3>`;
   if (!mems.length) h += `<p class="meta">Aucun souvenir pour l'instant. Sois le premier.</p>`;
   else if (!read) h += `<div class="locked">${mems.length} souvenir${mems.length > 1 ? "s" : ""} t'attend${mems.length > 1 ? "ent" : ""} ici. Approche-toi du banc pour les lire.</div>`;
-  else h += mems.map(m => `<div class="mem"><p>${esc(m.body)}</p><span>${esc(m.sign || "Anonyme")} · ${esc(fmt(m.created_at))}</span> <button class="rep" type="button" data-rep="${esc(m.id)}">Signaler</button></div>`).join("");
+  else h += mems.map(m => `<div class="mem"><p>${esc(m.body)}</p><span>${esc(m.sign || "Anonyme")} · ${esc(fmt(m.created_at))}</span>${m.shown_author && S.me && m.shown_author !== S.me ? ` <button class="rep" type="button" data-dm="${esc(m.shown_author)}">Écrire</button>` : ""} <button class="rep" type="button" data-rep="${esc(m.id)}">Signaler</button></div>`).join("");
   h += `<h3>Laisser un souvenir</h3><textarea id="mx" maxlength="300" placeholder="Ici, Sebastien et Amandine se sont embrassés pour la première fois…"></textarea><div class="count" id="mc">0 / 300</div>
     <label class="f" for="sg">Signature</label><input type="text" id="sg" maxlength="30" placeholder="Pseudo, prénom, ou vide pour anonyme">
     <div class="row"><button type="button" id="memBtn" ${near && can ? "" : "disabled"}>Déposer le souvenir</button></div><p class="err" id="mErr"></p>`;
@@ -304,6 +281,8 @@ function render() {
   $("visitBtn").onclick = () => visit(b);
   $("memBtn").onclick = () => addMem(b);
   $("sheet").querySelectorAll("[data-rep]").forEach(x => x.onclick = () => report(x.dataset.rep, x));
+  $("sheet").querySelectorAll("[data-dm]").forEach(x => x.onclick = () => window.BANC_SOCIAL.openThread(x.dataset.dm, b.id));
+  if ($("dmBaptiser")) $("dmBaptiser").onclick = () => window.BANC_SOCIAL.openThread(b.named_by, b.id);
   updateDist();
 }
 
@@ -448,5 +427,6 @@ $("searchForm").addEventListener("submit", async e => { e.preventDefault(); cons
 $("q").addEventListener("focus", () => { if (S.sel) closeSheet(); if (sItems.length && $("q").value.trim().length >= 3) $("results").hidden = false; });
 map.on("click", () => { $("results").hidden = true; if (!$("q").value.trim()) document.body.classList.remove("searching"); });
 
+window.BANC = { S, esc, toast, open, closeSheet, map, fmt, refresh, loadMe, needAccount };
 loadStatic(); initDb(); startGps();
 })();
