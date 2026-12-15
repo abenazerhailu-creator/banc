@@ -209,3 +209,8 @@ textarea:disabled,input:disabled{opacity:.55}
 .crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.9);pointer-events:none}
 .crop-z{width:min(340px,100%);accent-color:var(--y)}
 .crop .row{gap:12px}
+.acc.lang h2 span{display:block;font:600 15px Archivo,sans-serif;opacity:.8;margin-top:6px}
+.langs{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;margin:22px auto 0}
+.langs button{display:flex;align-items:center;gap:14px;min-height:60px;padding:0 20px;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;font-size:18px;font-weight:600;border:2px solid rgba(255,255,255,.25);text-align:left}
+.langs button b{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--y);color:var(--g);font-size:15px}
+.langs button:active{background:rgba(255,255,255,.2)}
