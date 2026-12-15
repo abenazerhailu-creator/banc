@@ -177,7 +177,7 @@ $("hereBtn").onclick = async () => {
 // ---------- base partagée (Supabase) ----------
 async function initDb() {
   const ready = !!(C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase);
-  if (ready) S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  if (ready) S.sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, { auth: { flowType: "implicit", detectSessionInUrl: true, persistSession: true } }); // lien de l'e-mail utilisable depuis n'importe quel onglet
   let user = null;
   if (S.sb) {
     try { user = (await S.sb.auth.getSession()).data.session?.user || null; } catch (e) {}

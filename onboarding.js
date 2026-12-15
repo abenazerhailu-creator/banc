@@ -56,9 +56,9 @@ function account() {
     $("accLater").onclick = close; return;
   }
   show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Crée ton compte</h2>
-    <p>Ton compte signe tes bancs et tes souvenirs. Pas de mot de passe : on t'envoie un code par e-mail.</p>
+    <p>Ton compte signe tes bancs et tes souvenirs. Pas de mot de passe : on t'envoie un lien de connexion par e-mail.</p>
     <form id="accForm"><label class="f" for="accMail">Ton e-mail</label><input type="email" id="accMail" autocomplete="email" inputmode="email" required>
-    <button type="submit" id="accSend">Recevoir mon code</button><p class="err" id="accErr"></p></form>
+    <button type="submit" id="accSend">Recevoir mon lien</button><p class="err" id="accErr"></p></form>
     <button type="button" class="ghost light" id="accLater">Plus tard, juste regarder</button>
     <p class="legalnote">En continuant, tu acceptes la <button type="button" data-legal="charte">charte</button> et la <button type="button" data-legal="privacy">politique de vie privée</button>.</p></div>`);
   $("onb").querySelectorAll("[data-legal]").forEach(x => x.onclick = () => window.BANC_SOCIAL.legal(x.dataset.legal));
@@ -68,16 +68,20 @@ function account() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return $("accErr").textContent = "Cet e-mail ne semble pas valide.";
     $("accSend").disabled = true; $("accSend").textContent = "Envoi…";
     const r = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } });
-    if (r.error) { $("accErr").textContent = "Envoi impossible pour l'instant. Réessaie dans une minute."; $("accSend").disabled = false; $("accSend").textContent = "Recevoir mon code"; return; }
+    if (r.error) { $("accErr").textContent = r.error.status === 429 ? "Trop d'e-mails envoyés pour l'instant. Réessaie un peu plus tard." : "Envoi impossible pour l'instant. Réessaie dans une minute."; $("accSend").disabled = false; $("accSend").textContent = "Recevoir mon lien"; return; }
     codeStep();
   };
 }
 function codeStep() {
   show(`<div class="acc"><img src="logo.svg" alt="BANC" class="acc-logo"><h2>Vérifie tes e-mails</h2>
-    <p>On a envoyé un code à <b>${esc(email)}</b>. Tape-le ici, ou touche le lien dans l'e-mail.</p>
+    <p>On a envoyé un e-mail à <b>${esc(email)}</b>. Ouvre-le et touche le lien de connexion : BANC s'ouvrira et tu seras connecté.</p>
+    <p class="legalnote">Pas reçu ? Regarde dans les spams, puis attends quelques minutes avant de redemander.</p>
+    <details class="codebox"><summary>L'e-mail contient un code à 6 chiffres ?</summary>
     <form id="codeForm"><label class="f" for="code">Code reçu</label><input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
-    <button type="submit" id="codeOk">Valider</button><p class="err" id="codeErr"></p></form>
+    <button type="submit" id="codeOk">Valider</button><p class="err" id="codeErr"></p></form></details>
     <button type="button" class="ghost light" id="codeBack">Changer d'e-mail</button></div>`);
+  // connexion faite par le lien dans un autre onglet : on enchaîne ici aussi
+  const sub = sb.auth.onAuthStateChange((_e, s) => { if (s?.user && $("codeBack")) { sub?.data?.subscription?.unsubscribe(); afterLogin(s.user); } });
   $("codeBack").onclick = account;
   $("codeForm").onsubmit = async e => {
     e.preventDefault(); $("codeOk").disabled = true;

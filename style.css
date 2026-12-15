@@ -195,3 +195,5 @@ body.panned:not(.picking):not(.searching):not(.panel-open) .herebtn{display:bloc
 .rep{background:none;color:var(--mute);font-size:13px;min-height:32px;padding:0 6px;text-decoration:underline;font-weight:500}
 .rep[data-dm],#dmBaptiser{color:var(--ink);font-weight:700}
 main:has(.sheet.open) .herebtn{display:none!important}
+.codebox{margin:14px 0;text-align:left}
+.codebox summary{cursor:pointer;font-size:14px;opacity:.9}
