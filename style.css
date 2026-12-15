@@ -171,3 +171,5 @@ body.onb-open .tabbar{visibility:hidden}
 .kpis span{font-size:13px;color:var(--mute)}
 body.panel-open .fab,body.panel-open .gps,body.panel-open .herebtn{display:none}
 .tabbar .avatar .av{width:40px!important;height:40px!important}
+.maplibregl-ctrl-top-right{top:60px}
+body.searching .maplibregl-ctrl-top-right{top:64px}

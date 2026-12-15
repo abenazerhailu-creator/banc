@@ -20,7 +20,9 @@ function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display
 
 // ---------- carte (OpenFreeMap, style « Liberty ») ----------
 const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
-  center: [C.PARK.center[1], C.PARK.center[0]], zoom: C.PARK.zoom - 0.5, attributionControl: { compact: true } });
+  center: [C.PARK.center[1], C.PARK.center[0]], zoom: C.PARK.zoom - 0.5, attributionControl: false });
+map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
+map.on("load", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
 let markers = [], meMarker = null;
 // ---------- habillage façon « Plans » d'Apple (clair et sombre selon le téléphone) ----------
 const PAL = {
@@ -59,7 +61,6 @@ function applyTheme() {
 map.on("style.load", applyTheme);
 darkQ.addEventListener?.("change", applyTheme);
 
-$("park").textContent = C.PARK.name;
 const BENCH_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v3H4zM3 12h18v2.5H3zM5 14.5h2V19H5zM17 14.5h2V19h-2z" fill="currentColor"/></svg>';
 function benches() {
   const list = S.osm.map(b => ({ ...b, ...(S.rows[b.id] || {}) }));
@@ -202,12 +203,28 @@ async function refresh() {
   if (S.sel && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT"))) render();
 }
 
+// ---------- nom de la commune où l'on se trouve (Photon, géocodage inverse) ----------
+let communeAt = null;
+async function updateCommune(lat, lng) {
+  if (communeAt && dist(communeAt, [lat, lng]) < 300) return;
+  communeAt = [lat, lng];
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&lang=fr&limit=1`);
+    const p = (await r.json()).features?.[0]?.properties || {};
+    let name = p.city || p.district || p.county || p.locality || "";
+    name = name.split(" - ")[0].trim();
+    if (name) $("park").textContent = name;
+  } catch (e) { communeAt = null; }
+}
+
 // ---------- GPS ----------
 function startGps() {
   if (DEMO) $("gps").textContent = "Mode test : tu peux agir sur tous les bancs";
+  setTimeout(() => { if (!S.pos) { const c = map.getCenter(); updateCommune(c.lat, c.lng); } }, 4000);
   if (!navigator.geolocation) { $("gps").textContent = "Ton téléphone ne donne pas sa position."; return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
+    updateCommune(S.pos[0], S.pos[1]);
     if (!aroundMeDone && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone = true; loadAround(S.pos[0], S.pos[1]); }
     if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
     if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
