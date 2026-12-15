@@ -64,7 +64,7 @@ input[type=file]{font-size:15px;max-width:100%}
 .photobtn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--g);color:var(--ink);font-weight:600;cursor:pointer}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 p.f{font-size:14px;font-weight:600;margin:12px 0 6px}
-.herebtn{position:absolute;left:50%;top:70px;transform:translateX(-50%);z-index:500;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:15px}
+.herebtn{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:500;background:var(--card);color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:15px}
 body.picking .herebtn{display:none}
 .search{position:absolute;left:12px;right:12px;top:10px;z-index:700;max-width:560px;margin:0 auto}
 .search input{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 16px 0 42px;border:0;border-radius:14px;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='10' cy='10' r='6.5' fill='none' stroke='%238e8e93' stroke-width='2.4'/%3E%3Cpath d='m15 15 5.5 5.5' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 13px 50%/20px;color:var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -115,3 +115,19 @@ button.light{color:#fff;border-color:rgba(255,255,255,.6)}
 .bubble.done .caret{display:none}
 @keyframes blink{50%{opacity:0}}
 .bubble + svg{margin-top:40px}
+
+/* barre du bas */
+.tabbar{display:flex;justify-content:space-between;align-items:center;padding:8px 28px calc(8px + env(safe-area-inset-bottom));background:#1c1c1e;color:#fff;z-index:850;position:relative}
+.tabbar button{position:relative;background:none;color:#fff;width:56px;height:52px;padding:0;display:grid;place-items:center;border-radius:14px}
+.tabbar svg{width:30px;height:30px}
+.tabbar .avatar{width:40px;height:40px;border-radius:50%;background:#3a3a3c;display:grid;place-items:center;overflow:hidden;font:800 17px Archivo,sans-serif;color:#fff}
+.tabbar .avatar svg{width:26px;height:26px;color:#aeaeb2}
+.tabbar .avatar.on{background:var(--y);color:#1F5132}
+.dot{position:absolute;right:8px;bottom:9px;width:11px;height:11px;border-radius:50%;background:#ff3b30;border:2px solid #1c1c1e;display:none}
+.dot.on{display:block}
+.search{display:none}
+body.searching .search{display:block}
+body.searching .herebtn{display:none}
+body.onb-open .tabbar{visibility:hidden}
+.gps{bottom:12px!important}
+.sheet{padding-bottom:22px!important}
