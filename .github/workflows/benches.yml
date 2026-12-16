@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/benches.yml", "scripts/build_tiles.py"]
+    paths: [".github/workflows/benches.yml", "scripts/build_tiles.py", "scripts/build_communes.py"]
   schedule:
     - cron: "17 4 * * 1"   # chaque lundi
 
@@ -39,6 +39,15 @@ jobs:
           rm -r parts
           python3 scripts/build_tiles.py raw.json data/tiles
           rm raw.json
+      - name: Classement des communes par nombre de bancs
+        continue-on-error: true
+        run: |
+          Q='[out:json][timeout:600];rel["boundary"="administrative"]["admin_level"="8"](50.70,4.15,50.94,4.56);map_to_area->.cs;foreach.cs->.c(.c out tags;node(area.c)["amenity"="bench"];out count;);'
+          for host in https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter; do
+            if curl -sS -m 620 -A "BANC-bench-map (github.com/${GITHUB_REPOSITORY})" --data-urlencode "data=$Q" "$host" -o com.json && jq -e '.elements' com.json >/dev/null 2>&1 && python3 scripts/build_communes.py com.json data/communes.json; then break; fi
+            echo "Échec $host"; head -c 300 com.json || true; echo; sleep 20
+          done
+          rm -f com.json
       - name: Enregistrer
         run: |
           git config user.name "github-actions[bot]"
