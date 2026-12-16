@@ -217,3 +217,26 @@ textarea:disabled,input:disabled{opacity:.55}
 .langs button:active{background:rgba(255,255,255,.2)}
 .gps{transition:opacity .4s}.gps.gone{opacity:0;pointer-events:none}
 #locBtn.on{background:#0a84ff;color:#fff}
+#park{cursor:pointer}
+#park::after{content:" 🏆";font-size:.7em;vertical-align:middle}
+.rank .seg{display:flex;background:var(--bg);border-radius:12px;padding:3px;margin:12px 0}
+.rank .seg button{flex:1;min-height:38px;background:none;color:var(--ink);font-size:14px;border-radius:10px;padding:0 8px}
+.rank .seg button.on{background:var(--g);color:var(--y)}
+.podium{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:8px;margin:16px 0 8px;text-align:center}
+.pod{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.pod i{font-style:normal;font-size:30px}
+.pod b{font-size:14px;line-height:1.2}
+.pod span{font-weight:800;color:var(--g);font-size:16px}
+.pod .step{width:100%;border-radius:12px 12px 4px 4px;background:var(--g);margin-top:6px}
+.pod.p1 .step{height:84px;background:var(--y)}.pod.p2 .step{height:60px}.pod.p3 .step{height:44px;opacity:.75}
+.pod.mine b{text-decoration:underline;text-decoration-color:var(--y);text-decoration-thickness:3px}
+.minecard{background:light-dark(#fff4cf,#2c3d1e);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45;margin:12px 0}
+.rlist{list-style:none;padding:0;margin:8px 0}
+.rlist li{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);font-size:15px}
+.rlist li.mine{background:light-dark(#fff4cf,#2c3d1e);border-radius:10px;font-weight:700}
+.rlist .rk{color:var(--mute);font-weight:700;text-align:right}
+.rlist .rn{display:flex;flex-direction:column;gap:4px}
+.rlist .rn i{display:block;height:5px;border-radius:3px;background:var(--g)}
+.edu{margin-top:18px;padding:14px;border-radius:14px;background:var(--bg)}
+.edu h3{margin-top:0}
+.edu p{font-size:14px;line-height:1.5}

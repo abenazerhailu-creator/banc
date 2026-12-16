@@ -116,6 +116,7 @@ async function profile() {
     </div>
     <div class="kpis"><div><b>${named.length}</b><span>${tn(named.length, "baptisé", "baptisés")}</span></div><div><b>${myMems.length}</b><span>${tn(myMems.length, "souvenir", "souvenirs")}</span></div><div><b>${visits}</b><span>${tn(visits, "passage", "passages")}</span></div></div>
     ${news.length ? `<h3>${t("Nouveautés")}</h3><ul class="blist prof-news">${news.map(m => `<li><button type="button" data-b="${esc(m.bench_id)}"><b>${t("Nouveau souvenir sur le banc {name}", { name: esc(S.rows[m.bench_id]?.name || "") })}</b><span>${esc(m.sign || t("Anonyme"))} · ${esc(B().fmt(m.created_at))}</span></button></li>`).join("")}</ul>` : ""}
+    <ul class="blist"><li><button type="button" id="pRank"><b>🏆 ${t("Classement des communes")}</b><span>${t("Quelle commune a le plus de bancs ?")}</span></button></li></ul>
     <h3>${t("Mes badges")}</h3><div class="badges">${badges.map(([i, t, on]) => `<div class="badge-c ${on ? "" : "off"}"><i aria-hidden="true">${i}</i>${esc(t)}</div>`).join("")}</div>
     <h3>${t("Mes informations")}</h3>
     <form id="pf">
@@ -132,6 +133,7 @@ async function profile() {
   </div>`);
   $("pBack").onclick = closePanel;
   $("panel").querySelectorAll("[data-b]").forEach(x => x.onclick = () => { const b = S.rows[x.dataset.b] || S.osm.find(o => o.id === x.dataset.b); if (!b) return; closePanel(); B().map.flyTo({ center: [b.lng, b.lat], zoom: 18 }); B().open(b.id); });
+  $("pRank").onclick = () => ranking(true);
   $("pLang").onclick = () => { closePanel(); window.BANC_ONB.language(); };
   $("pIntro").onclick = () => { closePanel(); window.BANC_ONB.carousel(); };
   $("pCh").onclick = () => legal("charte", true); $("pPriv").onclick = () => legal("privacy", true);
@@ -282,10 +284,51 @@ function legal(which, fromProfile) {
   $("pBack").onclick = fromProfile ? profile : closePanel;
 }
 
+// ---------- classement des communes (données OpenStreetMap, mises à jour chaque lundi) ----------
+let RANK = null, rankMode = "total";
+const cname = c => (LANG !== "fr" && c[LANG]) || c.fr || (c.name.split(" - ")[LANG === "nl" ? 1 : 0] || c.name).trim();
+const fmtN = n => n.toLocaleString(LOCALE);
+async function ranking(fromProfile) {
+  if (!RANK) {
+    try { const r = await fetch("data/communes.json?v=" + Math.floor(Date.now() / 36e5)); if (!r.ok) throw 0; RANK = (await r.json()).communes; }
+    catch (e) { return B().toast(t("Le classement arrive très bientôt.")); }
+  }
+  const { S } = B();
+  const norm = x => (x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const here = norm(S.communeAll || S.commune);
+  const isMine = c => !!here && [c.name, c.fr, c.nl, c.en, ...c.name.split(" - ")].filter(Boolean).some(n => here.split(" - ").map(x => x.trim()).includes(norm(n).trim()));
+  const perK = c => c.pop ? c.benches / c.pop * 1000 : null;
+  const list = (rankMode === "total" ? [...RANK] : RANK.filter(c => c.pop > 1000)).sort((a, b) => rankMode === "total" ? b.benches - a.benches : perK(b) - perK(a));
+  const val = c => rankMode === "total" ? fmtN(c.benches) : perK(c).toLocaleString(LOCALE, { maximumFractionDigits: 1 });
+  const max = rankMode === "total" ? list[0].benches : perK(list[0]);
+  const total = RANK.reduce((a, c) => a + c.benches, 0);
+  const mi = list.findIndex(isMine), mine = list[mi];
+  const medal = ["🥇", "🥈", "🥉"];
+  panel(head(t("Classement des communes"), fromProfile) + `<div class="pb rank">
+    <p class="meta">${t("Bruxelles et alentours · {n} bancs recensés", { n: fmtN(total) })}</p>
+    <div class="seg"><button type="button" data-m="total" class="${rankMode === "total" ? "on" : ""}">${t("Nombre de bancs")}</button><button type="button" data-m="per" class="${rankMode === "per" ? "on" : ""}">${t("Pour 1 000 habitants")}</button></div>
+    ${rankMode === "per" ? `<p class="meta">${t("Seulement les communes dont la population est connue.")}</p>` : ""}
+    <div class="podium">${[1, 0, 2].map(i => list[i] ? `<div class="pod p${i + 1}${isMine(list[i]) ? " mine" : ""}"><i>${medal[i]}</i><b>${esc(cname(list[i]))}</b><span>${val(list[i])}</span><div class="step"></div></div>` : "").join("")}</div>
+    ${mine ? `<div class="minecard">${rankMode === "total"
+      ? t("{c} est n°{r} sur {m}, avec {n} bancs.", { c: `<b>${esc(cname(mine))}</b>`, r: mi + 1, m: list.length, n: fmtN(mine.benches) })
+      : t("{c} est n°{r} sur {m}, avec {n} bancs pour 1 000 habitants.", { c: `<b>${esc(cname(mine))}</b>`, r: mi + 1, m: list.length, n: val(mine) })}
+      ${mine.pop ? `<br>${t("Soit un banc pour {h} habitants.", { h: fmtN(Math.round(mine.pop / mine.benches)) })}` : ""}</div>` : ""}
+    <ol class="rlist">${list.map((c, i) => `<li class="${isMine(c) ? "mine" : ""}"><span class="rk">${i + 1}</span><span class="rn">${esc(cname(c))}<i style="width:${Math.max(3, Math.round((rankMode === "total" ? c.benches : perK(c)) / max * 100))}%"></i></span><b>${val(c)}</b></li>`).join("")}</ol>
+    <div class="edu"><h3>${t("D'où viennent ces chiffres ?")}</h3>
+      <p>${t("Des bénévoles d'OpenStreetMap, la carte libre du monde, recensent les bancs un par un. Une commune avec peu de bancs n'en a pas forcément moins : ils ne sont peut-être pas encore tous sur la carte.")}</p>
+      <p>${t("Un banc manque près de chez toi ? Ajoute-le avec le bouton + : tu aides ta commune à grimper au classement.")}</p>
+      <p class="meta">${t("Mis à jour chaque lundi.")}</p></div>
+  </div>`);
+  $("pBack").onclick = fromProfile ? profile : closePanel;
+  $("panel").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { rankMode = b.dataset.m; ranking(fromProfile); });
+  document.querySelector(".rlist li.mine")?.scrollIntoView({ block: "center" });
+  $("panel").querySelector(".pb").scrollTop = 0;
+}
+
 $("msgBtn").onclick = inbox;
 $("meBtn").onclick = profile;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
 setInterval(async () => { if (ME()) { await loadMsgs(); if (current && !$("panel").hidden && document.activeElement?.id !== "mtx") renderThread(); } else dots(); }, 15000);
 setTimeout(() => { loadMsgs(); dots(); }, 2500);
-return { openThread, inbox, profile, dots, news, legal };
+return { openThread, inbox, profile, dots, news, legal, ranking };
 })();

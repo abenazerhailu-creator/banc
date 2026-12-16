@@ -267,7 +267,7 @@ async function updateCommune(lat, lng) {
     const p = (await r.json()).features?.[0]?.properties || {};
     let name = p.city || p.district || p.county || p.locality || "";
     name = (name.split(" - ")[LANG === "nl" ? 1 : 0] || name.split(" - ")[0]).trim();
-    if (name) $("park").textContent = name;
+    if (name) { $("park").textContent = name; S.commune = name; S.communeAll = [p.city, p.district, p.county, p.locality].filter(Boolean).join(" - "); }
   } catch (e) { communeAt = null; }
 }
 
@@ -296,6 +296,7 @@ function startGps() {
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
 $("locBtn").onclick = () => S.pos ? (following = true, $("locBtn").classList.add("on"), map.flyTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 17) })) : toast(t("Position pas encore trouvée. Autorise la localisation pour ce site."));
+$("park").onclick = () => window.BANC_SOCIAL.ranking();
 $("searchBtn").onclick = () => {
   const on = document.body.classList.toggle("searching");
   if (on) { closeSheet(); $("q").focus(); } else { $("results").hidden = true; $("q").blur(); }
