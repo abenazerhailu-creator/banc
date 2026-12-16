@@ -32,8 +32,12 @@ function dist(a, b) { // mètres
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 3500); }
 
 // ---------- carte (OpenFreeMap, style « Liberty ») ----------
+// la carte s'ouvre là où l'on était la dernière fois (gardé sur le téléphone seulement), sinon au parc
+const LAST = (() => { try { const v = JSON.parse(localStorage.getItem("banc-last") || "null"); return Array.isArray(v) && v.length === 2 ? v : null; } catch (e) { return null; } })();
 const map = new maplibregl.Map({ container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
-  center: [C.PARK.center[1], C.PARK.center[0]], zoom: C.PARK.zoom - 0.5, attributionControl: false });
+  center: LAST ? [LAST[1], LAST[0]] : [C.PARK.center[1], C.PARK.center[0]], zoom: LAST ? 17 : C.PARK.zoom - 0.5, attributionControl: false });
+let userMoved = false, following = true;
+map.on("dragstart", () => { userMoved = true; following = false; document.getElementById("locBtn")?.classList.remove("on"); });
 map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
 map.on("load", () => document.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show"));
 let markers = [], meMarker = null;
@@ -277,17 +281,21 @@ function startGps() {
     updateCommune(S.pos[0], S.pos[1]);
     if (!aroundMeDone && TILES) { aroundMeDone = true; loadTiles(S.pos[0] - 0.01, S.pos[1] - 0.015, S.pos[0] + 0.01, S.pos[1] + 0.015); }
     if (!aroundMeDone2 && (TILES || STATIC_BOX[0]) && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone2 = true; loadAround(S.pos[0], S.pos[1]); }
-    if (!meMarker && dist(S.pos, C.PARK.center) < 400) map.easeTo({ center: [S.pos[1], S.pos[0]], zoom: 18 });
-    if (!meMarker) { const el = document.createElement("div"); el.className = "me"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
+    try { localStorage.setItem("banc-last", JSON.stringify([+S.pos[0].toFixed(3), +S.pos[1].toFixed(3)])); } catch (e) {}
+    const first = !meMarker;
+    if (first) { const el = document.createElement("div"); el.className = "me"; el.innerHTML = "<i></i>"; meMarker = new maplibregl.Marker({ element: el }).setLngLat([S.pos[1], S.pos[0]]).addTo(map); }
     else meMarker.setLngLat([S.pos[1], S.pos[0]]);
-    const d = dist(S.pos, C.PARK.center);
-    $("gps").textContent = DEMO ? t("Mode test : tu peux agir sur tous les bancs") : d < 250 ? t("Tu es au {park} (précision {m} m)", { park: C.PARK.name, m: Math.round(S.acc) }) : t("Tu es à {d} du parc", { d: dfmt(d) });
+    // à l'ouverture, la carte se centre sur toi (sauf si tu l'as déjà déplacée) ; ensuite elle te suit tant que tu ne la bouges pas
+    if (first && !userMoved && !S.adding) { map.jumpTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 17) }); $("locBtn").classList.add("on"); }
+    else if (following && !S.adding && !S.sel) map.easeTo({ center: [S.pos[1], S.pos[0]], duration: 600 });
+    $("gps").textContent = DEMO ? t("Mode test : tu peux agir sur tous les bancs") : t("Position trouvée (précision {m} m)", { m: Math.round(S.acc) });
+    if (!DEMO) { clearTimeout(startGps.h); startGps.h = setTimeout(() => $("gps").classList.add("gone"), 4000); }
     if (S.sel) updateDist();
   }, e => {
-    $("gps").textContent = e.code === 1 ? t("Position refusée : autorise la localisation pour baptiser et écrire.") : t("Position introuvable pour l'instant.");
+    $("gps").classList.remove("gone"); $("gps").textContent = e.code === 1 ? t("Position refusée : autorise la localisation pour baptiser et écrire.") : t("Position introuvable pour l'instant.");
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
 }
-$("locBtn").onclick = () => S.pos ? map.flyTo({ center: [S.pos[1], S.pos[0]], zoom: 18 }) : toast(t("Position pas encore trouvée. Autorise la localisation pour ce site."));
+$("locBtn").onclick = () => S.pos ? (following = true, $("locBtn").classList.add("on"), map.flyTo({ center: [S.pos[1], S.pos[0]], zoom: Math.max(map.getZoom(), 17) })) : toast(t("Position pas encore trouvée. Autorise la localisation pour ce site."));
 $("searchBtn").onclick = () => {
   const on = document.body.classList.toggle("searching");
   if (on) { closeSheet(); $("q").focus(); } else { $("results").hidden = true; $("q").blur(); }
@@ -487,6 +495,7 @@ function choose(i) {
   if (placeMarker) placeMarker.remove();
   const el = document.createElement("div"); el.className = "place";
   placeMarker = new maplibregl.Marker({ element: el, anchor: "bottom-left" }).setLngLat([lng, lat]).addTo(map);
+  userMoved = true; following = false; $("locBtn").classList.remove("on");
   map.flyTo({ center: [lng, lat], zoom: 17 });
   if (inStatic(lat, lng)) loadTiles(lat - 0.01, lng - 0.015, lat + 0.01, lng + 0.015); else loadAround(lat, lng); // bancs autour de l'adresse
 }

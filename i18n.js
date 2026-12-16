@@ -6,6 +6,7 @@ const LANG = ["fr", "nl", "en"].includes(get()) ? get() : "fr";
 const LOCALE = { fr: "fr-BE", nl: "nl-BE", en: "en-GB" }[LANG];
 const D = {
 "nl": {
+"Position trouvée (précision {m} m)": "Locatie gevonden (nauwkeurigheid {m} m)",
 "ajouté par un visiteur": "toegevoegd door een bezoeker",
 "Banc {name}": "Bank {name}",
 "Banc sans nom": "Bank zonder naam",
@@ -225,6 +226,7 @@ const D = {
 "en plastique": "van plastic"
 },
 "en": {
+"Position trouvée (précision {m} m)": "Location found (accuracy {m} m)",
 "ajouté par un visiteur": "added by a visitor",
 "Banc {name}": "Bench {name}",
 "Banc sans nom": "Unnamed bench",
