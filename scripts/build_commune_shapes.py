@@ -1,4 +1,4 @@
-# Contours des communes (Overpass « out tags geom ») → data/communes-geo.json, léger et simplifié.
+# Contours des communes (Overpass « out geom ») → data/communes-geo.json, léger et simplifié.
 # L'app s'en sert pour savoir, sans réseau, dans quelle commune on se trouve (bandeau du haut).
 import json, sys, time
 
