@@ -1,0 +1,76 @@
+[
+ {
+  "id": "chatelain",
+  "label": "Grand banc du Châtelain",
+  "outer": [
+   [
+    4.360473,
+    50.824853
+   ],
+   [
+    4.360689,
+    50.825114
+   ],
+   [
+    4.360854,
+    50.825077
+   ],
+   [
+    4.360652,
+    50.824807
+   ],
+   [
+    4.360473,
+    50.824853
+   ]
+  ],
+  "inner": [
+   [
+    4.3605175,
+    50.8248782
+   ],
+   [
+    4.3606835,
+    50.8250764
+   ],
+   [
+    4.360811,
+    50.8250508
+   ],
+   [
+    4.3606556,
+    50.8248447
+   ],
+   [
+    4.3605175,
+    50.8248782
+   ]
+  ],
+  "benches": [
+   {
+    "id": "chatelain-1",
+    "lat": 50.8249787,
+    "lng": 4.3606009,
+    "where": "Grand banc du Châtelain, le long des façades"
+   },
+   {
+    "id": "chatelain-2",
+    "lat": 50.8250834,
+    "lng": 4.360762,
+    "where": "Grand banc du Châtelain, côté rue Simonis"
+   },
+   {
+    "id": "chatelain-3",
+    "lat": 50.8249468,
+    "lng": 4.3607331,
+    "where": "Grand banc du Châtelain, côté rue Armand Campenhout"
+   },
+   {
+    "id": "chatelain-4",
+    "lat": 50.8248421,
+    "lng": 4.360572,
+    "where": "Grand banc du Châtelain, côté fontaines"
+   }
+  ]
+ }
+]
