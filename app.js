@@ -257,28 +257,51 @@ async function refresh() {
   if (S.sel && !(a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT"))) render();
 }
 
-// ---------- nom de la commune où l'on se trouve (Photon, géocodage inverse) ----------
-let communeAt = null;
-async function updateCommune(lat, lng) {
-  if (communeAt && dist(communeAt, [lat, lng]) < 300) return;
-  communeAt = [lat, lng];
+// ---------- nom de la commune (bandeau du haut) ----------
+// Commune de ta position quand la carte te suit, sinon du centre de la carte. Se met à jour à chaque mouvement.
+// Contours locaux (data/communes-geo.json, mis à jour par l'Action) : instantané et sans réseau ; Photon en secours hors zone.
+let SHAPES = null, communeSeq = 0, photonAt = null, photonHit = null;
+const shapeName = c => (LANG !== "fr" && c[LANG]) || c.fr || (c.name.split(" - ")[LANG === "nl" ? 1 : 0] || c.name).trim();
+function inRing(x, y, r) {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function setCommune(name, all) {
+  S.commune = name || null; S.communeAll = all || name || null;
+  $("park").textContent = name || "BANC";
+}
+async function updateCommune() {
+  const c = following && S.pos ? { lat: S.pos[0], lng: S.pos[1] } : map.getCenter();
+  const seq = ++communeSeq;
+  if (SHAPES) {
+    const hit = SHAPES.find(k => k.rings.some(r => inRing(c.lng, c.lat, r)));
+    if (hit) return setCommune(shapeName(hit), [hit.name, hit.fr, hit.nl, hit.en].filter(Boolean).join(" - "));
+  }
+  if (photonAt && dist(photonAt, [c.lat, c.lng]) < 300) return photonHit && setCommune(...photonHit);
   try {
-    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&lang=${PHOTON_LANG}&limit=1`);
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${c.lat.toFixed(5)}&lon=${c.lng.toFixed(5)}&lang=${PHOTON_LANG}&limit=1`);
     const p = (await r.json()).features?.[0]?.properties || {};
     let name = p.city || p.district || p.county || p.locality || "";
     name = (name.split(" - ")[LANG === "nl" ? 1 : 0] || name.split(" - ")[0]).trim();
-    if (name) { $("park").textContent = name; S.commune = name; S.communeAll = [p.city, p.district, p.county, p.locality].filter(Boolean).join(" - "); }
-  } catch (e) { communeAt = null; }
+    photonAt = [c.lat, c.lng]; photonHit = [name, [p.city, p.district, p.county, p.locality].filter(Boolean).join(" - ")];
+    if (seq === communeSeq) setCommune(...photonHit); // une réponse en retard n'écrase pas un lieu plus récent
+  } catch (e) {}
 }
+fetch("data/communes-geo.json?v=" + Math.floor(Date.now() / 864e5)).then(r => r.ok ? r.json() : null)
+  .then(d => { SHAPES = d?.communes || null; updateCommune(); }).catch(() => {});
+map.on("moveend", updateCommune);
 
 // ---------- GPS ----------
 function startGps() {
   if (DEMO) $("gps").textContent = t("Mode test : tu peux agir sur tous les bancs");
-  setTimeout(() => { if (!S.pos) { const c = map.getCenter(); updateCommune(c.lat, c.lng); } }, 4000);
   if (!navigator.geolocation) { $("gps").textContent = t("Ton téléphone ne donne pas sa position."); return; }
   navigator.geolocation.watchPosition(p => {
     S.pos = [p.coords.latitude, p.coords.longitude]; S.acc = p.coords.accuracy;
-    updateCommune(S.pos[0], S.pos[1]);
+    if (following) updateCommune();
     if (!aroundMeDone && TILES) { aroundMeDone = true; loadTiles(S.pos[0] - 0.01, S.pos[1] - 0.015, S.pos[0] + 0.01, S.pos[1] + 0.015); }
     if (!aroundMeDone2 && (TILES || STATIC_BOX[0]) && !inStatic(S.pos[0], S.pos[1])) { aroundMeDone2 = true; loadAround(S.pos[0], S.pos[1]); }
     try { localStorage.setItem("banc-last", JSON.stringify([+S.pos[0].toFixed(3), +S.pos[1].toFixed(3)])); } catch (e) {}
