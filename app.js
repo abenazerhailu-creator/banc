@@ -133,6 +133,27 @@ const whereOf = g => [g.backrest === "no" ? t("sans dossier") : "", matOf(g.mate
 const addStatic = raw => {
   for (const b of raw) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push({ id: b.id, lat: b.lat, lng: b.lng, where: whereOf(b), inscription: b.inscription || "" }); }
 };
+// grands bancs dessinés à la main (structures que la carte ne montre pas encore), découpés en tronçons à baptiser
+let PLACES = [];
+function placesGeo() {
+  return { type: "FeatureCollection", features: PLACES.map(p => ({ type: "Feature", properties: { id: p.id }, geometry: { type: "Polygon", coordinates: [p.outer, p.inner].filter(Boolean) } })) };
+}
+function addPlacesLayer() {
+  if (!map.isStyleLoaded() || map.getSource("places")) return;
+  map.addSource("places", { type: "geojson", data: placesGeo() });
+  const before = map.getLayer("bench-dots") ? "bench-dots" : undefined;
+  map.addLayer({ id: "places-wood", type: "fill", source: "places", minzoom: 14, paint: { "fill-color": "#C99A5B", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 14, 0.5, 16, 0.95] } }, before);
+  map.addLayer({ id: "places-edge", type: "line", source: "places", minzoom: 14, paint: { "line-color": "#8A5A2B", "line-width": ["interpolate", ["linear"], ["zoom"], 14, 0.5, 18, 2] } }, before);
+}
+async function loadPlaces() {
+  try {
+    PLACES = await (await fetch("data/places.json?v=" + Math.floor(Date.now() / 36e5))).json();
+    for (const p of PLACES) for (const b of p.benches) if (!OSM_SEEN.has(b.id)) { OSM_SEEN.add(b.id); S.osm.push({ id: b.id, lat: b.lat, lng: b.lng, where: t(b.where), inscription: "" }); }
+    try { map.getSource("places")?.setData(placesGeo()); } catch (e) {}
+    addPlacesLayer(); draw();
+  } catch (e) {}
+}
+map.on("style.load", addPlacesLayer);
 // tuiles de bancs (Bruxelles et périphérie), chargées seulement là où l'on regarde
 let TILES = null; const TILE_DONE = new Set();
 async function loadTiles(s, w, n, e) {
@@ -511,5 +532,5 @@ $("q").addEventListener("focus", () => { if (S.sel) closeSheet(); if (sItems.len
 map.on("click", () => { $("results").hidden = true; if (!$("q").value.trim()) document.body.classList.remove("searching"); });
 
 window.BANC = { S, esc, toast, open, closeSheet, map, fmt, refresh, loadMe, needAccount, bad, insult };
-loadStatic(); initDb(); startGps();
+loadStatic(); loadPlaces(); initDb(); startGps();
 })();
